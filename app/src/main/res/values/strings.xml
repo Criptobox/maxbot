@@ -1,0 +1,20 @@
+<resources>
+    <string name="app_name">MaxBot Ads</string>
+    <string name="app_tagline">Agente de soluciones para Cuba • TiendaMax.org</string>
+    <string name="nav_agent">Radar Cuba</string>
+    <string name="nav_catalog">Soluciones</string>
+    <string name="nav_campaigns">Campañas</string>
+    <string name="nav_leads">Clientes</string>
+    <string name="publish_facebook">Publicar en Facebook</string>
+    <string name="copy_post">Copiar texto</string>
+    <string name="new_campaign">Nueva Campaña</string>
+    <string name="sync_catalog">Sincronizar TiendaMax</string>
+    <string name="notif_channel_name">Llamadas del Agente MaxBot</string>
+    <string name="notif_channel_desc">Llamadas de aviso cuando toca publicar una solución en Facebook</string>
+    <string name="enable_notifications">Activar avisos</string>
+    <string name="answer_call">Contestar</string>
+    <string name="snooze_call">Posponer 15m</string>
+    <string name="decline_call">Colgar</string>
+    <string name="update_notif_channel_name">Actualizaciones de MaxBot Ads</string>
+    <string name="update_notif_channel_desc">Avisos cuando hay una nueva versión lista para descargar e instalar</string>
+</resources>

@@ -1,0 +1,206 @@
+{
+  "entities": {
+    "Campaign": {
+      "title": "Campaign",
+      "description": "Automated Facebook marketing campaign targeting TiendaMax.org products.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "title": {
+          "type": "string",
+          "description": "Campaign title."
+        },
+        "goal": {
+          "type": "string",
+          "enum": ["FLASH_SALE", "DAILY_BESTSELLERS", "ENERGY_HOME", "HIGH_COMMISSION"],
+          "description": "Marketing objective template."
+        },
+        "cadence": {
+          "type": "string",
+          "enum": ["DAILY", "WEEKDAYS", "WEEKENDS", "EVERY_12H"],
+          "description": "Automated posting schedule cadence."
+        },
+        "preferredHour": {
+          "type": "integer",
+          "description": "Preferred posting hour (0-23)."
+        },
+        "preferredMinute": {
+          "type": "integer",
+          "description": "Preferred posting minute (0-59)."
+        },
+        "tone": {
+          "type": "string",
+          "enum": ["PERSUASIVO", "URGENTE", "CERCANO", "PROFESIONAL"],
+          "description": "Copywriting tone for Gemini generation."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["ACTIVE", "PAUSED", "COMPLETED"],
+          "description": "Current campaign automation state."
+        },
+        "productSlugs": {
+          "type": "array",
+          "description": "Selected TiendaMax.org product slugs (1-20)."
+        },
+        "productNames": {
+          "type": "array",
+          "description": "Selected TiendaMax.org product display names (1-20)."
+        },
+        "postsGeneratedCount": {
+          "type": "integer",
+          "description": "Total generated posts count."
+        },
+        "postsPublishedCount": {
+          "type": "integer",
+          "description": "Total published posts count."
+        },
+        "nextRunAtMillis": {
+          "type": "integer",
+          "description": "Epoch millis for next automated post trigger."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "title",
+        "goal",
+        "cadence",
+        "preferredHour",
+        "preferredMinute",
+        "tone",
+        "status",
+        "productSlugs",
+        "productNames",
+        "postsGeneratedCount",
+        "postsPublishedCount",
+        "nextRunAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "ScheduledPost": {
+      "title": "ScheduledPost",
+      "description": "AI-generated Facebook marketing post for a TiendaMax.org product.",
+      "type": "object",
+      "properties": {
+        "userId": {
+          "type": "string",
+          "description": "Authenticated owner UID."
+        },
+        "campaignId": {
+          "type": "string",
+          "description": "Optional parent campaign ID or empty string for turbo single posts."
+        },
+        "productId": {
+          "type": "integer",
+          "description": "TiendaMax product numeric ID."
+        },
+        "productName": {
+          "type": "string",
+          "description": "TiendaMax product title."
+        },
+        "productPrice": {
+          "type": "number",
+          "description": "Product price in USD."
+        },
+        "productImageUrl": {
+          "type": "string",
+          "description": "Product image URL from tiendamax.org."
+        },
+        "productUrl": {
+          "type": "string",
+          "description": "Canonical tiendamax.org product URL."
+        },
+        "commissionUsd": {
+          "type": "number",
+          "description": "Affiliate/seller commission in USD."
+        },
+        "hook": {
+          "type": "string",
+          "description": "Opening attention hook for Facebook."
+        },
+        "body": {
+          "type": "string",
+          "description": "Main persuasive Facebook post copy."
+        },
+        "cta": {
+          "type": "string",
+          "description": "Call to action with product link."
+        },
+        "hashtags": {
+          "type": "array",
+          "description": "Recommended hashtags (0-15)."
+        },
+        "bestTimeHint": {
+          "type": "string",
+          "description": "Suggested best time window to publish."
+        },
+        "tone": {
+          "type": "string",
+          "description": "Tone used to generate this post."
+        },
+        "status": {
+          "type": "string",
+          "enum": ["SCHEDULED", "READY", "PUBLISHED", "ARCHIVED"],
+          "description": "Post workflow status."
+        },
+        "scheduledAtMillis": {
+          "type": "integer",
+          "description": "Epoch millis when the post is scheduled."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on creation (FieldValue.serverTimestamp())."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp on update (FieldValue.serverTimestamp())."
+        }
+      },
+      "required": [
+        "userId",
+        "campaignId",
+        "productId",
+        "productName",
+        "productPrice",
+        "productImageUrl",
+        "productUrl",
+        "commissionUsd",
+        "hook",
+        "body",
+        "cta",
+        "hashtags",
+        "bestTimeHint",
+        "tone",
+        "status",
+        "scheduledAtMillis",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/campaigns/{campaignId}": {
+      "schema": { "$ref": "#/entities/Campaign" },
+      "description": "User-owned automated Facebook marketing campaigns."
+    },
+    "/users/{userId}/scheduledPosts/{postId}": {
+      "schema": { "$ref": "#/entities/ScheduledPost" },
+      "description": "User-owned AI-generated and scheduled Facebook posts."
+    }
+  }
+}

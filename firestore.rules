@@ -1,0 +1,162 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global safety net: deny everything unless explicitly permitted
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidCampaign(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 80 &&
+             data.goal in ['FLASH_SALE', 'DAILY_BESTSELLERS', 'ENERGY_HOME', 'HIGH_COMMISSION'] &&
+             data.cadence in ['DAILY', 'WEEKDAYS', 'WEEKENDS', 'EVERY_12H'] &&
+             data.preferredHour is int && data.preferredHour >= 0 && data.preferredHour <= 23 &&
+             data.preferredMinute is int && data.preferredMinute >= 0 && data.preferredMinute <= 59 &&
+             data.tone in ['PERSUASIVO', 'URGENTE', 'CERCANO', 'PROFESIONAL'] &&
+             data.status in ['ACTIVE', 'PAUSED', 'COMPLETED'] &&
+             data.productSlugs is list && data.productSlugs.size() >= 1 && data.productSlugs.size() <= 20 &&
+             data.productSlugs[0] is string &&
+             data.productNames is list && data.productNames.size() >= 1 && data.productNames.size() <= 20 &&
+             data.productNames[0] is string &&
+             data.postsGeneratedCount is int && data.postsGeneratedCount >= 0 &&
+             data.postsPublishedCount is int && data.postsPublishedCount >= 0 &&
+             data.nextRunAtMillis is int && data.nextRunAtMillis >= 0;
+    }
+
+    function isValidScheduledPost(data, userId) {
+      return data.userId is string &&
+             data.userId == userId &&
+             data.userId == request.auth.uid &&
+             data.campaignId is string && data.campaignId.size() <= 128 &&
+             data.productId is int && data.productId >= 0 &&
+             data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160 &&
+             (data.productPrice is int || data.productPrice is float) && data.productPrice >= 0 &&
+             data.productImageUrl is string && data.productImageUrl.size() <= 600 &&
+             data.productUrl is string && data.productUrl.size() >= 1 && data.productUrl.size() <= 600 &&
+             (data.commissionUsd is int || data.commissionUsd is float) && data.commissionUsd >= 0 &&
+             data.hook is string && data.hook.size() >= 1 && data.hook.size() <= 300 &&
+             data.body is string && data.body.size() >= 1 && data.body.size() <= 2000 &&
+             data.cta is string && data.cta.size() >= 1 && data.cta.size() <= 400 &&
+             data.hashtags is list && data.hashtags.size() <= 15 &&
+             (data.hashtags.size() == 0 || data.hashtags[0] is string) &&
+             data.bestTimeHint is string && data.bestTimeHint.size() <= 120 &&
+             data.tone is string && data.tone.size() >= 1 && data.tone.size() <= 40 &&
+             data.status in ['SCHEDULED', 'READY', 'PUBLISHED', 'ARCHIVED'] &&
+             data.scheduledAtMillis is int && data.scheduledAtMillis >= 0;
+    }
+
+    match /users/{userId}/campaigns/{campaignId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(campaignId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(campaignId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'title', 'goal', 'cadence', 'preferredHour',
+                         'preferredMinute', 'tone', 'status', 'productSlugs',
+                         'productNames', 'postsGeneratedCount', 'postsPublishedCount',
+                         'nextRunAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'title', 'goal', 'cadence', 'preferredHour',
+                         'preferredMinute', 'tone', 'status', 'productSlugs',
+                         'productNames', 'postsGeneratedCount', 'postsPublishedCount',
+                         'nextRunAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidCampaign(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(campaignId) &&
+                       isValidCampaign(incoming(), userId) &&
+                       existing().status != 'COMPLETED' &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'title', 'goal', 'cadence', 'preferredHour', 'preferredMinute',
+                           'tone', 'status', 'productSlugs', 'productNames',
+                           'nextRunAtMillis', 'updatedAt'
+                         ]) ||
+                         incoming().diff(existing()).affectedKeys().hasOnly([
+                           'postsGeneratedCount', 'postsPublishedCount', 'nextRunAtMillis', 'updatedAt'
+                         ])
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(campaignId);
+    }
+
+    match /users/{userId}/scheduledPosts/{postId} {
+      allow get: if isOwner(userId) && isValidId(userId) && isValidId(postId);
+      allow list: if isOwner(userId);
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(postId) &&
+                       incoming().keys().hasAll([
+                         'userId', 'campaignId', 'productId', 'productName', 'productPrice',
+                         'productImageUrl', 'productUrl', 'commissionUsd', 'hook', 'body',
+                         'cta', 'hashtags', 'bestTimeHint', 'tone', 'status',
+                         'scheduledAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().keys().hasOnly([
+                         'userId', 'campaignId', 'productId', 'productName', 'productPrice',
+                         'productImageUrl', 'productUrl', 'commissionUsd', 'hook', 'body',
+                         'cta', 'hashtags', 'bestTimeHint', 'tone', 'status',
+                         'scheduledAtMillis', 'createdAt', 'updatedAt'
+                       ]) &&
+                       incoming().createdAt is timestamp && incoming().createdAt <= request.time &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time &&
+                       isValidScheduledPost(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidId(postId) &&
+                       isValidScheduledPost(incoming(), userId) &&
+                       existing().status != 'ARCHIVED' &&
+                       incoming().userId == existing().userId &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().updatedAt is timestamp && incoming().updatedAt <= request.time && (
+                         (existing().status != 'PUBLISHED' &&
+                           incoming().diff(existing()).affectedKeys().hasOnly([
+                             'hook', 'body', 'cta', 'hashtags', 'bestTimeHint',
+                             'tone', 'scheduledAtMillis', 'status', 'updatedAt'
+                           ])
+                         ) ||
+                         (incoming().diff(existing()).affectedKeys().hasOnly(['status', 'updatedAt']) &&
+                           (existing().status != 'PUBLISHED' || incoming().status == 'ARCHIVED')
+                         )
+                       );
+
+      allow delete: if isOwner(userId) && isValidId(userId) && isValidId(postId);
+    }
+  }
+}
