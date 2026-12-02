@@ -155,7 +155,6 @@ fun AgentHomeScreen(
     val activeCampaignsCount = campaigns.count { it.parsedStatus == CampaignStatus.ACTIVE }
     val readyPosts = posts.filter { it.parsedStatus != PostStatus.ARCHIVED }
     val soldPosts = posts.filter { it.parsedOutcome == PostOutcome.SOLD }
-    val earnedCommissionUsd = soldPosts.sumOf { it.commissionUsd }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -274,11 +273,7 @@ fun AgentHomeScreen(
                                 style = MaterialTheme.typography.labelLarge
                             )
                             Text(
-                                text = if (earnedCommissionUsd > 0) {
-                                    "Comisión acumulada: +$${earnedCommissionUsd.toInt()} USD (${marketConfig.formatCupOnly(earnedCommissionUsd)})"
-                                } else {
-                                    "Toca para ajustar CUP/MLC y tus grupos frecuentes"
-                                },
+                                text = "Toca para ajustar CUP/MLC y tus grupos frecuentes",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = EmeraldMint
                             )
