@@ -161,6 +161,9 @@ class MarketingViewModel(
     }
 
     fun refreshCatalogAndAnalyzeHavana() {
+        // La tasa se sincroniza con la tienda en paralelo; si no hay conexión,
+        // se mantiene la última guardada.
+        viewModelScope.launch { syncStoreRate() }
         viewModelScope.launch {
             val existingCached = (_catalogState.value as? UiState.Success)?.data
             if (existingCached.isNullOrEmpty()) {
@@ -206,6 +209,28 @@ class MarketingViewModel(
                     )
                 }
             }
+        }
+    }
+
+    /**
+     * Actualiza la tasa CUP desde tiendamax.org/config.json (tasaMN, del mercado
+     * informal vía elTOQUE). Silenciosa: solo guarda si la tasa cambió y está
+     * en un rango sensato. El ajuste manual del diálogo dura hasta la próxima
+     * sincronización, que vuelve a poner la tasa de la tienda.
+     */
+    private suspend fun syncStoreRate() {
+        catalogService.fetchStoreRate().onSuccess { rate ->
+            if (rate < 100 || rate > 5000) {
+                Log.w(TAG, "Tasa de TiendaMax fuera de rango: $rate, se mantiene la guardada.")
+                return@onSuccess
+            }
+            val current = campaignRepository.getMarketConfigOnce()
+            if (current.cupPerUsd != rate) {
+                campaignRepository.saveMarketConfig(current.copy(cupPerUsd = rate))
+                Log.i(TAG, "Tasa actualizada desde TiendaMax.org: 1 USD = ${rate.toInt()} CUP")
+            }
+        }.onFailure { err ->
+            Log.w(TAG, "No se pudo actualizar la tasa desde TiendaMax.org", err)
         }
     }
 
