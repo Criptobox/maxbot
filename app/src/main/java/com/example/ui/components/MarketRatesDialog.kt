@@ -59,15 +59,6 @@ fun MarketRatesDialog(
     onDismiss: () -> Unit,
     onSave: (MarketConfig) -> Unit
 ) {
-    var cupInput by remember(initialConfig) {
-        mutableStateOf(initialConfig.cupPerUsd.toInt().toString())
-    }
-    var mlcInput by remember(initialConfig) {
-        mutableStateOf(initialConfig.mlcPerUsd.toString())
-    }
-    var selectedCurrency by remember(initialConfig) {
-        mutableStateOf(initialConfig.preferredCurrency)
-    }
     val groups = remember(initialConfig) {
         mutableStateListOf<String>().apply { addAll(initialConfig.favoriteGroups) }
     }
@@ -84,7 +75,7 @@ fun MarketRatesDialog(
                     tint = ElectricAmber
                 )
                 Spacer(modifier = Modifier.width(8.dp))
-                Text("Tasa del día y Grupos")
+                Text("Grupos frecuentes")
             }
         },
         text = {
@@ -95,58 +86,10 @@ fun MarketRatesDialog(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Text(
-                    text = "MaxBot convertirá automáticamente los precios de TiendaMax y tus tarjetas visuales.",
+                    text = "Los precios se muestran solo en USD. Aquí guardas los grupos donde publicas.",
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    OutlinedTextField(
-                        value = cupInput,
-                        onValueChange = { cupInput = it.filter { ch -> ch.isDigit() } },
-                        label = { Text("1 USD en CUP") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("cup_rate_input")
-                    )
-                    OutlinedTextField(
-                        value = mlcInput,
-                        onValueChange = { mlcInput = it.filter { ch -> ch.isDigit() || ch == '.' } },
-                        label = { Text("1 USD en MLC") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
-                        modifier = Modifier
-                            .weight(1f)
-                            .testTag("mlc_rate_input")
-                    )
-                }
-
-                Text(
-                    text = "Mostrar precios como:",
-                    style = MaterialTheme.typography.labelLarge,
-                    color = ElectricAmber
-                )
-                FlowRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    CurrencyDisplay.entries.forEach { display ->
-                        FilterChip(
-                            selected = selectedCurrency == display,
-                            onClick = { selectedCurrency = display },
-                            label = { Text(display.label) },
-                            colors = FilterChipDefaults.filterChipColors(
-                                selectedContainerColor = ElectricAmber.copy(alpha = 0.2f),
-                                selectedLabelColor = ElectricAmber
-                            )
-                        )
-                    }
-                }
 
                 Surface(
                     shape = MaterialTheme.shapes.medium,
@@ -222,15 +165,10 @@ fun MarketRatesDialog(
         confirmButton = {
             Button(
                 onClick = {
-                    val cup = cupInput.toDoubleOrNull()?.coerceAtLeast(1.0) ?: initialConfig.cupPerUsd
-                    val mlc = mlcInput.toDoubleOrNull()?.coerceAtLeast(0.1) ?: initialConfig.mlcPerUsd
+                    // Los precios son solo en USD; aquí solo se guardan los grupos.
                     onSave(
-                        MarketConfig(
-                            cupPerUsd = cup,
-                            mlcPerUsd = mlc,
-                            preferredCurrency = selectedCurrency,
-                            favoriteGroups = groups.toList().ifEmpty { MarketConfig().favoriteGroups },
-                            githubRepo = initialConfig.githubRepo
+                        initialConfig.copy(
+                            favoriteGroups = groups.toList().ifEmpty { MarketConfig().favoriteGroups }
                         )
                     )
                     onDismiss()
