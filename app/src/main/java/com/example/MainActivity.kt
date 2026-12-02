@@ -242,7 +242,7 @@ private fun MaxBotAppShell(
     val marketConfig by viewModel.marketConfigState.collectAsStateWithLifecycle()
     val catalogState by viewModel.catalogState.collectAsStateWithLifecycle()
     val isOfflineCatalog by viewModel.isOfflineCatalog.collectAsStateWithLifecycle()
-    val comboFirstProduct by viewModel.comboFirstProduct.collectAsStateWithLifecycle()
+    val comboProducts by viewModel.comboProducts.collectAsStateWithLifecycle()
     val havanaAnalysisState by viewModel.havanaAnalysisState.collectAsStateWithLifecycle()
     val campaignsState by viewModel.campaignsState.collectAsStateWithLifecycle()
     val postsState by viewModel.scheduledPostsState.collectAsStateWithLifecycle()
@@ -500,7 +500,7 @@ private fun MaxBotAppShell(
                                 catalogState = catalogState,
                                 marketConfig = marketConfig,
                                 isOfflineCatalog = isOfflineCatalog,
-                                comboFirstProduct = comboFirstProduct,
+                                comboProducts = comboProducts,
                                 searchQuery = searchQuery,
                                 selectedCategory = selectedCategory,
                                 isGeneratingPost = isGeneratingPost,
@@ -512,9 +512,10 @@ private fun MaxBotAppShell(
                                     viewModel.generateSolutionPost(product, tone)
                                 },
                                 onComboClick = { product ->
-                                    viewModel.startOrCompleteCombo(product)
+                                    viewModel.toggleComboProduct(product)
                                 },
                                 onCancelCombo = { viewModel.clearComboSelection() },
+                                onCreateCollage = { viewModel.createCollagePost() },
                                 onAddToCampaign = { product ->
                                     viewModel.preselectProductForCampaign(product)
                                     navigateToTab(ROUTE_CAMPAIGNS)

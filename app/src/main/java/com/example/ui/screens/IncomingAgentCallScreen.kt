@@ -172,7 +172,7 @@ fun IncomingAgentCallScreen(
     LaunchedEffect(answered, ttsReady) {
         if (answered && ttsReady) {
             val priceNote = callPayload.post?.let { post ->
-                " El precio listo es ${post.productPrice.toInt()} dólares o ${(post.productPrice * marketConfig.cupPerUsd).toInt()} pesos cubanos."
+                " El precio listo es ${post.productPrice.toInt()} dólares. Para pagar en MN, escríbeme por WhatsApp."
             }.orEmpty()
             val speech = buildString {
                 append("Hola, soy MaxBot. ")

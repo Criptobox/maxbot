@@ -115,30 +115,15 @@ data class MarketConfig(
     ),
     val githubRepo: String = ""
 ) {
+    // Precios SOLO en USD por decisión del dueño: el CUP se prestaba a
+    // confusión (la tasa de la tienda y la de la página no coinciden) y
+    // para pagar en MN el cliente escribe por WhatsApp.
     fun formatPriceLabel(usdAmount: Double): String {
-        val usdInt = usdAmount.toInt()
-        val cupInt = (usdAmount * cupPerUsd).toInt()
-        val mlcInt = (usdAmount * mlcPerUsd).toInt()
-        val nf = NumberFormat.getIntegerInstance(Locale("es", "CU"))
-        return when (preferredCurrency) {
-            CurrencyDisplay.USD_ONLY -> "$$usdInt USD"
-            CurrencyDisplay.CUP_ONLY -> "${nf.format(cupInt)} CUP"
-            CurrencyDisplay.USD_AND_CUP -> "$$usdInt USD • ${nf.format(cupInt)} CUP"
-            CurrencyDisplay.MLC -> "$$usdInt USD • $mlcInt MLC"
-        }
+        return "$${usdAmount.toInt()} USD"
     }
 
     fun formatCompactOverlayPrice(usdAmount: Double): String {
-        val usdInt = usdAmount.toInt()
-        val cupInt = (usdAmount * cupPerUsd).toInt()
-        val mlcInt = (usdAmount * mlcPerUsd).toInt()
-        val nf = NumberFormat.getIntegerInstance(Locale("es", "CU"))
-        return when (preferredCurrency) {
-            CurrencyDisplay.USD_ONLY -> "$$usdInt USD"
-            CurrencyDisplay.CUP_ONLY -> "${nf.format(cupInt)} CUP"
-            CurrencyDisplay.USD_AND_CUP -> "$$usdInt USD / ${nf.format(cupInt)} CUP"
-            CurrencyDisplay.MLC -> "$$usdInt USD / $mlcInt MLC"
-        }
+        return "$${usdAmount.toInt()} USD"
     }
 
     fun formatCupOnly(usdAmount: Double): String {
@@ -268,6 +253,7 @@ data class ScheduledPost(
                 appendLine(body.trim())
                 appendLine()
                 appendLine("Valor solución: $priceTag")
+                appendLine("💬 Para pagar en MN escríbeme por WhatsApp: https://wa.me/5354320170")
                 appendLine(cta.trim())
                 if (productUrl.isNotBlank()) {
                     appendLine(productUrl.trim())
@@ -338,7 +324,7 @@ data class ScheduledPost(
     fun resolvedPriceReply(config: MarketConfig): String {
         val priceTag = config.formatPriceLabel(productPrice)
         return replyPrice.ifBlank {
-            "¡Hola! Esta solución ($solutionHeadline) está en $priceTag. Puedes pagar en USD, CUP al cambio del día o transferencia. ¿En qué municipio de La Habana te encuentras?"
+            "¡Hola! Esta solución ($solutionHeadline) está en $priceTag. Para pagar en MN escríbeme por WhatsApp y te confirmo el precio del día: https://wa.me/5354320170 ¿En qué municipio de La Habana te encuentras?"
         }
     }
 

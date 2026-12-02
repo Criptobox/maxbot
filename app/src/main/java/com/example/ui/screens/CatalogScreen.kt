@@ -85,7 +85,7 @@ fun CatalogScreen(
     catalogState: UiState<List<TiendaMaxProduct>>,
     marketConfig: MarketConfig,
     isOfflineCatalog: Boolean,
-    comboFirstProduct: TiendaMaxProduct?,
+    comboProducts: List<TiendaMaxProduct>,
     searchQuery: String,
     selectedCategory: String,
     isGeneratingPost: Boolean,
@@ -96,6 +96,7 @@ fun CatalogScreen(
     onQuickFacebookPost: (TiendaMaxProduct, CopyTone) -> Unit,
     onComboClick: (TiendaMaxProduct) -> Unit,
     onCancelCombo: () -> Unit,
+    onCreateCollage: () -> Unit,
     onAddToCampaign: (TiendaMaxProduct) -> Unit,
     modifier: Modifier = Modifier
 ) {
@@ -152,7 +153,7 @@ fun CatalogScreen(
                         Text(
                             text = if (allProducts.isNotEmpty()) {
                                 val modeTag = if (isOfflineCatalog) "Caché offline" else "En vivo"
-                                "${filteredProducts.size} • $modeTag • 1 USD=${marketConfig.cupPerUsd.toInt()} CUP"
+                                "${filteredProducts.size} • $modeTag"
                             } else {
                                 "Sincronización directa en vivo"
                             },
@@ -179,8 +180,8 @@ fun CatalogScreen(
                 }
             }
 
-            // Combo active banner when user picked first item
-            if (comboFirstProduct != null) {
+            // Collage: productos seleccionados para una sola publicación
+            if (comboProducts.isNotEmpty()) {
                 Surface(
                     shape = MaterialTheme.shapes.medium,
                     color = ObsidianCardElevated,
@@ -195,20 +196,28 @@ fun CatalogScreen(
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
                             Text(
-                                text = "Armando Combo 2x1",
+                                text = "Collage: ${comboProducts.size} producto(s)",
                                 style = MaterialTheme.typography.labelMedium,
                                 color = ElectricAmber,
                                 fontWeight = FontWeight.Bold
                             )
                             Text(
-                                text = "Base: ${comboFirstProduct.nombre}. Toca 'Sumar Combo' en otro producto.",
+                                text = if (comboProducts.size < 4) "Toca 'Collage' en otro producto para sumar (máx. 4)." else "Listo para crear el collage.",
                                 style = MaterialTheme.typography.bodySmall,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                         }
+                        if (comboProducts.size >= 2) {
+                            Button(
+                                onClick = onCreateCollage,
+                                modifier = Modifier.height(40.dp)
+                            ) {
+                                Text("Crear collage", maxLines = 1)
+                            }
+                        }
                         IconButton(onClick = onCancelCombo) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Cancelar combo")
+                            Icon(Icons.Rounded.Close, contentDescription = "Cancelar collage")
                         }
                     }
                 }
@@ -321,7 +330,7 @@ fun CatalogScreen(
                             TiendaMaxSolutionCard(
                                 product = product,
                                 marketConfig = marketConfig,
-                                comboFirstProduct = comboFirstProduct,
+                                comboProducts = comboProducts,
                                 isGeneratingPost = isGeneratingPost,
                                 onQuickPost = { onQuickFacebookPost(product, CopyTone.PERSUASIVO) },
                                 onComboClick = { onComboClick(product) },
@@ -339,17 +348,17 @@ fun CatalogScreen(
 private fun TiendaMaxSolutionCard(
     product: TiendaMaxProduct,
     marketConfig: MarketConfig,
-    comboFirstProduct: TiendaMaxProduct?,
+    comboProducts: List<TiendaMaxProduct>,
     isGeneratingPost: Boolean,
     onQuickPost: () -> Unit,
     onComboClick: () -> Unit,
     onAddToCampaign: () -> Unit
 ) {
-    val isComboBase = comboFirstProduct?.id == product.id
+    val isInCollage = comboProducts.any { it.id == product.id }
     Surface(
         shape = MaterialTheme.shapes.large,
         color = ObsidianCard,
-        border = BorderStroke(1.dp, if (isComboBase) ElectricAmber else ObsidianOutline),
+        border = BorderStroke(1.dp, if (isInCollage) ElectricAmber else ObsidianOutline),
         modifier = Modifier.fillMaxWidth()
     ) {
         Column(
@@ -465,9 +474,9 @@ private fun TiendaMaxSolutionCard(
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = when {
-                            isComboBase -> "Base"
-                            comboFirstProduct != null -> "Sumar Combo"
-                            else -> "Combo"
+                            isInCollage -> "Quitar"
+                            comboProducts.isNotEmpty() -> "Sumar"
+                            else -> "Collage"
                         },
                         maxLines = 1
                     )
