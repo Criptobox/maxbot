@@ -90,8 +90,9 @@ class MarketingViewModel(
     private val _selectedProductForCampaign = MutableStateFlow<TiendaMaxProduct?>(null)
     val selectedProductForCampaign: StateFlow<TiendaMaxProduct?> = _selectedProductForCampaign.asStateFlow()
 
-    private val _comboFirstProduct = MutableStateFlow<TiendaMaxProduct?>(null)
-    val comboFirstProduct: StateFlow<TiendaMaxProduct?> = _comboFirstProduct.asStateFlow()
+    // Selección para el collage: hasta 4 productos con stock.
+    private val _comboProducts = MutableStateFlow<List<TiendaMaxProduct>>(emptyList())
+    val comboProducts: StateFlow<List<TiendaMaxProduct>> = _comboProducts.asStateFlow()
 
     private val _appUpdateState = MutableStateFlow<AppUpdateUiState>(AppUpdateUiState.Idle)
     val appUpdateState: StateFlow<AppUpdateUiState> = _appUpdateState.asStateFlow()
@@ -455,75 +456,69 @@ class MarketingViewModel(
         }
     }
 
-    fun startOrCompleteCombo(product: TiendaMaxProduct) {
-        val first = _comboFirstProduct.value
-        if (first == null) {
-            _comboFirstProduct.value = product
-            _bannerMessage.value = "Combo paso 1: '${product.nombre.take(28)}'. Elige el 2do producto."
+    fun toggleComboProduct(product: TiendaMaxProduct) {
+        val current = _comboProducts.value
+        if (current.any { it.id == product.id }) {
+            _comboProducts.value = current.filterNot { it.id == product.id }
             return
         }
-        if (first.id == product.id) {
-            _comboFirstProduct.value = null
+        if (current.size >= MAX_COLLAGE_PRODUCTS) {
+            _bannerMessage.value = "El collage lleva hasta $MAX_COLLAGE_PRODUCTS productos."
             return
         }
-        _comboFirstProduct.value = null
-        generateComboSolutionPost(first, product)
+        _comboProducts.value = current + product
+        _bannerMessage.value = "Collage: ${current.size + 1} producto(s). Toca 'Crear collage' cuando estén todos."
     }
 
     fun clearComboSelection() {
-        _comboFirstProduct.value = null
+        _comboProducts.value = emptyList()
     }
 
-    fun generateComboSolutionPost(
-        primary: TiendaMaxProduct,
-        secondary: TiendaMaxProduct,
-        tone: CopyTone = CopyTone.PERSUASIVO
-    ) {
-        if (_isGeneratingPost.value) return
+    /**
+     * Collage de varios productos en una sola publicación de Facebook:
+     * una imagen con las fotos de cada producto y un texto con un breve
+     * detalle de cada uno. Se arma en el teléfono, sin IA, así que
+     * funciona aunque Firebase no esté configurado.
+     */
+    fun createCollagePost() {
+        val products = _comboProducts.value
+        if (products.size < 2 || _isGeneratingPost.value) return
         viewModelScope.launch {
             _isGeneratingPost.value = true
-            _avatarState.value = AgentAvatarState(
-                mood = AgentMood.PLAY,
-                headline = "Creando Combo de Solución...",
-                subtext = "Uniendo '${primary.nombre.take(22)}' + '${secondary.nombre.take(22)}' con collage."
-            )
-            val recentPosts = campaignRepository.getRecentPosts(6)
-            val aiResult = aiService.generateComboPost(
-                primary = primary,
-                secondary = secondary,
-                tone = tone,
-                marketConfig = marketConfigState.value,
-                feedbackLearningContext = buildFeedbackLearningSummary(recentPosts)
-            )
-            aiResult.onSuccess { draft ->
-                val comboImages = (
-                    listOf(primary.primaryImageUrl, secondary.primaryImageUrl) +
-                        primary.imagenes + secondary.imagenes
-                    ).filter { it.isNotBlank() }.distinct().take(4)
-
-                val post = draft.toScheduledPost(
-                    product = primary,
-                    campaignId = "",
-                    tone = tone,
-                    status = PostStatus.READY
-                ).copy(
-                    productName = "Combo: ${primary.nombre.take(26)} + ${secondary.nombre.take(26)}",
-                    productPrice = primary.precioActual + secondary.precioActual,
-                    commissionUsd = primary.comision + secondary.comision,
-                    extraImageUrls = comboImages,
-                    isCombo = true,
-                    comboSummary = "${primary.nombre} + ${secondary.nombre}"
-                )
-                val savedId = campaignRepository.createScheduledPost(post).getOrDefault("")
-                _activePostPreview.value = post.copy(id = savedId)
-                _avatarState.value = AgentAvatarState(
-                    mood = AgentMood.HAPPY,
-                    headline = "¡Combo Solución listo!",
-                    subtext = draft.solutionHeadline
-                )
-            }.onFailure { err ->
-                _bannerMessage.value = err.localizedMessage ?: "No se pudo crear el combo."
+            val minPrice = products.minOf { it.precioActual }
+            val lines = products.joinToString("\n") { product ->
+                val detail = product.specs.firstOrNull()?.takeIf { it.isNotBlank() }
+                    ?: product.subcategoria.ifBlank { product.categoria }
+                "✅ ${product.nombre} — $${product.precioActual.toInt()} USD\n   $detail"
             }
+            val post = ScheduledPost(
+                productId = products.first().id,
+                productName = "Collage TiendaMax: ${products.size} soluciones",
+                productPrice = minPrice,
+                productImageUrl = products.first().primaryImageUrl,
+                extraImageUrls = products.drop(1).map { it.primaryImageUrl },
+                productUrl = "https://tiendamax.org/",
+                isCombo = true,
+                comboSummary = products.joinToString(" + ") { it.nombre },
+                solutionHeadline = "Varias soluciones desde $${minPrice.toInt()} USD",
+                hook = "🔥 Todo esto en un solo lugar — soluciones reales para La Habana",
+                body = "En TiendaMax.org tenemos esto disponible hoy:\n\n$lines",
+                cta = "Escríbeme por WhatsApp para pedir cualquiera: https://wa.me/5354320170",
+                hashtags = listOf("#TiendaMax", "#LaHabana", "#Cuba", "#Soluciones"),
+                marketplaceTitle = "Soluciones TiendaMax — varios productos disponibles",
+                marketplaceDescription = lines,
+                whatsappStatusCopy = "🔥 ${products.size} soluciones en TiendaMax.org desde $${minPrice.toInt()} USD. Escríbeme por WhatsApp.",
+                tone = CopyTone.PERSUASIVO.name,
+                status = PostStatus.READY.name
+            )
+            val savedId = campaignRepository.createScheduledPost(post).getOrDefault("")
+            _activePostPreview.value = post.copy(id = savedId)
+            _comboProducts.value = emptyList()
+            _avatarState.value = AgentAvatarState(
+                mood = AgentMood.HAPPY,
+                headline = "¡Collage listo!",
+                subtext = "${products.size} soluciones en una sola publicación."
+            )
             _isGeneratingPost.value = false
         }
     }
@@ -1205,5 +1200,6 @@ class MarketingViewModel(
     private companion object {
         const val TAG = "MarketingVM"
         const val STALE_AFTER_MILLIS = 15 * 60 * 1000L
+        const val MAX_COLLAGE_PRODUCTS = 4
     }
 }
