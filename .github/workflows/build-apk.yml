@@ -30,15 +30,21 @@ jobs:
         with:
           gradle-version: '9.3.1'
 
-      - name: Restaurar firma debug.keystore
+      - name: Restaurar google-services.json desde secreto
         run: |
-          if [ -f debug.keystore.base64 ]; then
-            base64 -d debug.keystore.base64 > debug.keystore
-          elif [ ! -f debug.keystore ]; then
-            keytool -genkey -v -keystore debug.keystore \
-              -storepass android -alias androiddebugkey -keypass android \
-              -keyalg RSA -keysize 2048 -validity 10000 \
-              -dname "CN=Android Debug,O=Android,C=US"
+          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" ]; then
+            echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > app/google-services.json
+          else
+            echo "Sin secreto GOOGLE_SERVICES_JSON_BASE64: se compila sin Firebase."
+          fi
+
+      - name: Restaurar keystore de firma desde secreto
+        run: |
+          if [ -n "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" ]; then
+            echo "${{ secrets.ANDROID_KEYSTORE_BASE64 }}" | base64 -d > maxbot-release.keystore
+          else
+            echo "::error::Falta el secreto ANDROID_KEYSTORE_BASE64: sin keystore fija la firma cambia en cada build."
+            exit 1
           fi
 
       - name: Calcular versión de compilación
@@ -51,16 +57,19 @@ jobs:
           echo "version_name=$VERSION_NAME" >> "$GITHUB_OUTPUT"
           echo "tag_name=$TAG_NAME" >> "$GITHUB_OUTPUT"
 
-      - name: Compilar APK Debug
+      - name: Compilar APK Release
         env:
           APP_VERSION_CODE: ${{ steps.meta.outputs.version_code }}
           APP_VERSION_NAME: ${{ steps.meta.outputs.version_name }}
-        run: gradle assembleDebug --no-daemon
+          KEYSTORE_PATH: ${{ github.workspace }}/maxbot-release.keystore
+          STORE_PASSWORD: ${{ secrets.STORE_PASSWORD }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
 
       - name: Preparar archivo APK
         run: |
           mkdir -p dist
-          cp app/build/outputs/apk/debug/app-debug.apk "dist/MaxBot-Ads-${{ steps.meta.outputs.tag_name }}.apk"
+          cp app/build/outputs/apk/release/app-release.apk "dist/MaxBot-Ads-${{ steps.meta.outputs.tag_name }}.apk"
 
       - name: Subir APK como Artefacto
         uses: actions/upload-artifact@v4
