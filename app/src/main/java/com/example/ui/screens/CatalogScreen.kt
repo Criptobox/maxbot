@@ -152,7 +152,7 @@ fun CatalogScreen(
                         Text(
                             text = if (allProducts.isNotEmpty()) {
                                 val modeTag = if (isOfflineCatalog) "Caché offline" else "En vivo"
-                                "${filteredProducts.size} • $modeTag • 1 USD=${marketConfig.cupPerUsd.toInt()} CUP"
+                                "${filteredProducts.size} • $modeTag"
                             } else {
                                 "Sincronización directa en vivo"
                             },
