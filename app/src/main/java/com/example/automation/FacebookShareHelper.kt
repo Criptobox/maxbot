@@ -165,7 +165,7 @@ object FacebookShareHelper {
         if (urls.isEmpty()) return@withContext null
         try {
             val loaded = when (visualStyle) {
-                VisualStyle.COLLAGE_CARD -> urls.take(3).mapNotNull { downloadBitmap(it) }
+                VisualStyle.COLLAGE_CARD -> urls.take(4).mapNotNull { downloadBitmap(it) }
                 VisualStyle.PROMO_CARD, VisualStyle.CLEAN_PHOTO -> listOfNotNull(downloadBitmap(urls.first()))
             }
             if (loaded.isEmpty()) return@withContext null
@@ -242,6 +242,12 @@ object FacebookShareHelper {
                 // 2-panel side-by-side split (great for Combo or 2-angle showcase)
                 drawCenterCropped(canvas, sources[0], RectF(0f, 0f, 534f, 1080f), imagePaint)
                 drawCenterCropped(canvas, sources[1], RectF(546f, 0f, 1080f, 1080f), imagePaint)
+            } else if (sources.size == 4) {
+                // 2x2 grid (collage de 4 productos)
+                drawCenterCropped(canvas, sources[0], RectF(0f, 0f, 534f, 534f), imagePaint)
+                drawCenterCropped(canvas, sources[1], RectF(546f, 0f, 1080f, 534f), imagePaint)
+                drawCenterCropped(canvas, sources[2], RectF(0f, 546f, 534f, 1080f), imagePaint)
+                drawCenterCropped(canvas, sources[3], RectF(546f, 546f, 1080f, 1080f), imagePaint)
             } else {
                 // 3-panel hero + 2 side tiles
                 drawCenterCropped(canvas, sources[0], RectF(0f, 0f, 694f, 1080f), imagePaint)
