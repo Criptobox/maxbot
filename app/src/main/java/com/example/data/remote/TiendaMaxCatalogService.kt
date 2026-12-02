@@ -28,6 +28,7 @@ class TiendaMaxCatalogService {
 
     private val listType = Types.newParameterizedType(List::class.java, TiendaMaxProduct::class.java)
     private val adapter by lazy { moshi.adapter<List<TiendaMaxProduct>>(listType) }
+    private val configAdapter by lazy { moshi.adapter(TiendaMaxStoreConfig::class.java) }
 
     suspend fun fetchLiveCatalog(): Result<List<TiendaMaxProduct>> = withContext(Dispatchers.IO) {
         try {
@@ -64,7 +65,50 @@ class TiendaMaxCatalogService {
         }
     }
 
+    /**
+     * Tasa del dólar de la tienda (tiendamax.org/config.json, actualizada desde
+     * elTOQUE). La app ya no usa un valor fijo: se sincroniza con la tienda.
+     */
+    suspend fun fetchStoreRate(): Result<Double> = withContext(Dispatchers.IO) {
+        try {
+            val request = Request.Builder()
+                .url(CONFIG_URL)
+                .header("Accept", "application/json")
+                .build()
+            client.newCall(request).execute().use { response ->
+                if (!response.isSuccessful) {
+                    return@withContext Result.failure(
+                        IllegalStateException("TiendaMax respondió HTTP ${response.code}")
+                    )
+                }
+                val body = response.body?.string().orEmpty()
+                if (body.isBlank()) {
+                    return@withContext Result.failure(
+                        IllegalStateException("La configuración de TiendaMax llegó vacía.")
+                    )
+                }
+                val rate = configAdapter.fromJson(body)?.tasaMN ?: 0.0
+                if (rate <= 0) {
+                    return@withContext Result.failure(
+                        IllegalStateException("La tasa de TiendaMax no trae un valor válido.")
+                    )
+                }
+                Result.success(rate)
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Result.failure(e)
+        }
+    }
+
     private companion object {
         const val CATALOG_URL = "https://tiendamax.org/productos-lite.json"
+        const val CONFIG_URL = "https://tiendamax.org/config.json"
     }
 }
+
+/** Solo se lee `tasaMN`; el resto de config.json se ignora. */
+data class TiendaMaxStoreConfig(
+    val tasaMN: Double = 0.0
+)

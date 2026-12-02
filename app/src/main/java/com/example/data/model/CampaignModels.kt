@@ -103,7 +103,9 @@ enum class PostStatus(val label: String) {
 }
 
 data class MarketConfig(
-    val cupPerUsd: Double = 325.0,
+    // Valor inicial; se actualiza solo desde tiendamax.org/config.json (tasaMN)
+    // cada vez que se sincroniza el catálogo. Antes era 325 fijo y quedaba viejo.
+    val cupPerUsd: Double = 985.0,
     val mlcPerUsd: Double = 1.15,
     val preferredCurrency: CurrencyDisplay = CurrencyDisplay.USD_AND_CUP,
     val favoriteGroups: List<String> = listOf(

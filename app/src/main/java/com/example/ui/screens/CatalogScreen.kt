@@ -433,14 +433,6 @@ private fun TiendaMaxSolutionCard(
                         }
                     }
 
-                    if (product.comision > 0) {
-                        Text(
-                            text = "Tu ganancia: +$${product.comision.toInt()} ${product.comisionMoneda} (${marketConfig.formatCupOnly(product.comision)})",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = EmeraldMint,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
 
                     if (product.specs.isNotEmpty()) {
                         Text(

@@ -202,20 +202,6 @@ fun PostPreviewSheet(
                         color = ElectricAmber,
                         fontWeight = FontWeight.Bold
                     )
-                    if (post.commissionUsd > 0) {
-                        Spacer(modifier = Modifier.height(2.dp))
-                        Surface(
-                            shape = RoundedCornerShape(50),
-                            color = EmeraldContainer
-                        ) {
-                            Text(
-                                text = "Ganancia: +$${post.commissionUsd.toInt()} USD (${marketConfig.formatCupOnly(post.commissionUsd)})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = EmeraldMint,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
                 }
             }
 
