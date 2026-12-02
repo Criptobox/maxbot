@@ -194,7 +194,8 @@ data class ScheduledPostEntity(
 @Entity(tableName = "market_config")
 data class MarketConfigEntity(
     @PrimaryKey val id: Int = 1,
-    val cupPerUsd: Double = 325.0,
+// Valor inicial; se actualiza solo desde tiendamax.org/config.json (tasaMN).
+    val cupPerUsd: Double = 985.0,
     val mlcPerUsd: Double = 1.15,
     val preferredCurrency: String = CurrencyDisplay.USD_AND_CUP.name,
     val favoriteGroupsRaw: String = "",
