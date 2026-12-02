@@ -49,8 +49,10 @@ class TiendaMaxCatalogService {
                         IllegalStateException("El catálogo de TiendaMax llegó vacío.")
                     )
                 }
+                // Solo productos con stock real: lo agotado no se carga, y
+                // las tarjetas digitales (aún no disponibles) tampoco.
                 val parsed = adapter.fromJson(body).orEmpty()
-                    .filter { it.nombre.isNotBlank() }
+                    .filter { it.nombre.isNotBlank() && it.stock > 0 && !it.digital }
                     .sortedWith(
                         compareByDescending<TiendaMaxProduct> { it.masVendido }
                             .thenByDescending { it.stock > 0 }

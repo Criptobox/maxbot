@@ -21,6 +21,9 @@ data class TiendaMaxProduct(
     val stock: Int = 0,
     val masVendido: Boolean = false,
     val usado: Boolean = false,
+    // Tarjetas digitales (aún no disponibles): vienen con stock 99 en el
+    // catálogo, pero no se venden todavía, así que la app no las carga.
+    val digital: Boolean = false,
     val garantia: String = "",
     val devolucion: Boolean = false,
     val descuento: Int = 0,

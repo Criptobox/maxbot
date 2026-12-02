@@ -501,7 +501,10 @@ class LocalCampaignRepository(private val dao: MarketingDao) {
 
     suspend fun getCachedCatalogProducts(): Pair<List<TiendaMaxProduct>, Long>? = runCatching {
         val cached = dao.getCachedCatalog() ?: return@runCatching null
+        // El caché viejo puede traer productos agotados: solo se devuelven
+        // los que tienen stock (las tarjetas digitales tampoco se muestran).
         val items = catalogAdapter.fromJson(cached.productsJson).orEmpty()
+            .filter { it.stock > 0 && !it.digital }
         if (items.isEmpty()) null else items to cached.syncedAtMillis
     }.getOrNull()
 

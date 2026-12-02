@@ -213,6 +213,30 @@ class MarketingViewModel(
     }
 
     /**
+     * Refresco ligero al volver a la app: solo catálogo y tasa, sin
+     * re-analizar el mercado. Si la última sincronización tiene menos de
+     * 15 minutos, no hace nada. Así los cambios de precio y stock de la
+     * tienda oficial se ven solos, sin tocar el botón de actualizar.
+     */
+    fun refreshCatalogIfStale() {
+        val lastSync = _lastSyncMillis.value
+        if (lastSync == 0L) return // el refresco inicial ya está en marcha
+        if (System.currentTimeMillis() - lastSync < STALE_AFTER_MILLIS) return
+        viewModelScope.launch { syncStoreRate() }
+        viewModelScope.launch {
+            catalogService.fetchLiveCatalog().onSuccess { products ->
+                _catalogState.value = UiState.Success(products)
+                _isOfflineCatalog.value = false
+                campaignRepository.cacheCatalogProducts(products).onSuccess { syncedAt ->
+                    _lastSyncMillis.value = syncedAt
+                }
+            }.onFailure { err ->
+                Log.w(TAG, "Refresco del catálogo al volver falló", err)
+            }
+        }
+    }
+
+    /**
      * Actualiza la tasa CUP desde tiendamax.org/config.json (tasaMN, del mercado
      * informal vía elTOQUE). Silenciosa: solo guarda si la tasa cambió y está
      * en un rango sensato. El ajuste manual del diálogo dura hasta la próxima
@@ -1180,5 +1204,6 @@ class MarketingViewModel(
 
     private companion object {
         const val TAG = "MarketingVM"
+        const val STALE_AFTER_MILLIS = 15 * 60 * 1000L
     }
 }
