@@ -305,13 +305,6 @@ private fun ClientLeadCard(
                             style = MaterialTheme.typography.labelMedium,
                             color = ElectricAmber
                         )
-                        if (lead.estimatedCommissionUsd > 0) {
-                            Text(
-                                text = "• +$${lead.estimatedCommissionUsd.toInt()} (${marketConfig.formatCupOnly(lead.estimatedCommissionUsd)})",
-                                style = MaterialTheme.typography.labelSmall,
-                                color = EmeraldMint
-                            )
-                        }
                     }
                 }
                 Row {
