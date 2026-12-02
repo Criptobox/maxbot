@@ -823,36 +823,101 @@ class MarketingViewModel(
                 marketConfig = marketConfigState.value,
                 feedbackLearningContext = buildFeedbackLearningSummary(recentPosts)
             )
-            aiResult.onSuccess { draft ->
-                val newPost = draft.toScheduledPost(
-                    product = product,
-                    campaignId = campaignId,
-                    tone = tone,
-                    status = if (campaignId.isBlank()) PostStatus.READY else PostStatus.SCHEDULED,
-                    scheduledAtMillis = scheduledAtMillis
-                )
-                val saveResult = campaignRepository.createScheduledPost(newPost)
-                saveResult.onSuccess { savedId ->
-                    val savedPost = newPost.copy(id = savedId)
-                    _activePostPreview.value = savedPost
-                    _avatarState.value = AgentAvatarState(
-                        mood = AgentMood.HAPPY,
-                        headline = "¡Paquete completo listo!",
-                        subtext = draft.solutionHeadline
-                    )
-                }.onFailure { err ->
-                    _bannerMessage.value = err.localizedMessage ?: "Error al guardar el borrador."
-                }
-            }.onFailure { err ->
-                _bannerMessage.value = err.localizedMessage ?: "No se pudo generar el anuncio con IA."
+                        // Sin IA (Firebase sin configurar) el texto se arma en el teléfono:
+            // "Vender" tiene que funcionar aunque la IA falle.
+            val draft = aiResult.getOrElse { err ->
+                Log.w(TAG, "IA no disponible, usando generador local", err)
+                _bannerMessage.value = "Sin conexión a la IA: texto armado en el teléfono."
+                buildLocalPostDraft(product, marketConfigState.value, havanaNeedContext, tone)
+            }
+            val newPost = draft.toScheduledPost(
+                product = product,
+                campaignId = campaignId,
+                tone = tone,
+                status = if (campaignId.isBlank()) PostStatus.READY else PostStatus.SCHEDULED,
+                scheduledAtMillis = scheduledAtMillis
+            )
+            val saveResult = campaignRepository.createScheduledPost(newPost)
+            saveResult.onSuccess { savedId ->
+                val savedPost = newPost.copy(id = savedId)
+                _activePostPreview.value = savedPost
                 _avatarState.value = AgentAvatarState(
-                    mood = AgentMood.LOW_BATTERY,
-                    headline = "Error al redactar con IA",
-                    subtext = err.localizedMessage ?: "Intenta nuevamente."
+                    mood = AgentMood.HAPPY,
+                    headline = "¡Paquete completo listo!",
+                    subtext = draft.solutionHeadline
                 )
+            }.onFailure { err ->
+                _bannerMessage.value = err.localizedMessage ?: "Error al guardar el borrador."
             }
 
             _isGeneratingPost.value = false
+        }
+    }
+
+    /**
+     * Generador local de textos, sin IA y sin Firebase: arma la publicación
+     * en el teléfono con plantillas, en el estilo solución-primero del dueño.
+     * Es el respaldo cuando la IA no está disponible (Firebase sin configurar):
+     * "Vender" tiene que funcionar aunque la IA falle. Si Firebase se arregla,
+     * la IA vuelve a tomar el mando; si no, este texto sigue funcionando.
+     */
+    private fun buildLocalPostDraft(
+        product: TiendaMaxProduct,
+        marketConfig: MarketConfig,
+        havanaNeedContext: String? = null,
+        tone: CopyTone = CopyTone.PERSUASIVO
+    ): GeneratedFacebookPostDraft {
+        val priceTag = marketConfig.formatPriceLabel(product.precioActual)
+        val solutionHeadline = product.localSolutionAngle()
+        val detail = product.specs.take(3).joinToString(" • ").ifBlank {
+            "${product.categoria} ${product.subcategoria}".trim()
+        }
+        val discountNote = if (product.descuento > 0 && product.precioOriginal > product.precioActual) {
+            " ¡En oferta! Antes $${product.precioOriginal.toInt()} USD, ahora $priceTag."
+        } else {
+            ""
+        }
+        val needNote = havanaNeedContext?.takeIf { it.isNotBlank() }?.let { "\n\n$it" } ?: ""
+        val hook = if (tone == CopyTone.URGENTE) {
+            "⏰ ¡HOY! ${product.nombre} — $solutionHeadline"
+        } else {
+            "🔥 ${product.nombre} — $solutionHeadline"
+        }
+        val body = "$solutionHeadline.\n\n${product.nombre} en TiendaMax.org, $priceTag.$discountNote\n$detail$needNote\n\nDisponible hoy en La Habana. Escríbeme por WhatsApp y te lo aparto: https://wa.me/5354320170"
+        return GeneratedFacebookPostDraft(
+            solutionHeadline = solutionHeadline,
+            hook = hook,
+            body = body,
+            cta = "Escríbeme por WhatsApp para pedirlo: https://wa.me/5354320170",
+            hashtags = listOf("#TiendaMax", "#LaHabana", "#Cuba", "#Soluciones"),
+            marketplaceTitle = "${product.nombre} — $priceTag",
+            marketplaceDescription = "$solutionHeadline. $detail. $priceTag. TiendaMax.org, La Habana.",
+            whatsappStatusCopy = "🔥 ${product.nombre} — $priceTag en TiendaMax.org. Escríbeme por WhatsApp.",
+            diasporaCopy = "Para la familia en Cuba: ${product.nombre} — $solutionHeadline. $priceTag en TiendaMax.org, La Habana. Escríbeme por WhatsApp: https://wa.me/5354320170",
+            reelsScript = "$solutionHeadline: ${product.nombre}, $priceTag en TiendaMax. $detail. Escríbeme por WhatsApp.",
+            replyPrice = "",
+            replyDelivery = "",
+            replyWarranty = "",
+            bestTimeHint = "Hoy 7:30 PM La Habana"
+        )
+    }
+
+    // Espejo de CatalogScreen.solutionAngle(): el ángulo de solución por
+    // categoría, sin IA, para que el texto local hable de lo mismo que la tarjeta.
+    private fun TiendaMaxProduct.localSolutionAngle(): String {
+        val text = "$categoria $subcategoria $nombre".uppercase()
+        return when {
+            "INVERSOR" in text || "BATER" in text || "SOLAR" in text || "ENERGIA" in text || "PLANTA" in text ->
+                "Respaldo eléctrico ante apagones"
+            "VENTILADOR" in text || "AIRE" in text || "CLIMA" in text ->
+                "Frescura y descanso sin calor"
+            "REFRIG" in text || "FREEZER" in text || "NEVERA" in text ->
+                "Conserva alimentos sin pérdidas"
+            "TELEFON" in text || "CELULAR" in text || "ROUTER" in text || "MODEM" in text ->
+                "Conexión y comunicación continua"
+            "OLLA" in text || "COCINA" in text || "HORNILLA" in text || "FREIDORA" in text ->
+                "Cocina rápida con menor consumo"
+            else -> "Solución práctica para el hogar en Cuba"
         }
     }
 
