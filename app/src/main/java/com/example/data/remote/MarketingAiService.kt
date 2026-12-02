@@ -316,7 +316,7 @@ class MarketingAiService {
                 ${if (isCombo) "- Destaca que es un COMBO SOLUCIÓN completo que resuelve dos necesidades juntas sin complicaciones." else ""}
                 
                 $subjectBlock
-                Tasa configurada: 1 USD = ${marketConfig.cupPerUsd.toInt()} CUP | 1 USD = ${marketConfig.mlcPerUsd} MLC.
+                Precios SIEMPRE solo en USD (nunca escribas precios en CUP ni MLC). Si el cliente quiere pagar en MN, indícale que escriba por WhatsApp (https://wa.me/5354320170) para confirmar el precio del día.
                 ${havanaNeedContext?.let { "Contexto de necesidad en La Habana: $it" } ?: ""}
                 ${if (feedbackLearningContext.isNotBlank()) "Aprendizaje previo de este vendedor: $feedbackLearningContext" else ""}
                 Tono: ${tone.label}
