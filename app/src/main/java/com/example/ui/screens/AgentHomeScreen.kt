@@ -269,11 +269,11 @@ fun AgentHomeScreen(
                         Spacer(modifier = Modifier.width(10.dp))
                         Column {
                             Text(
-                                text = "Tasa hoy: 1 USD = ${marketConfig.cupPerUsd.toInt()} CUP • ${marketConfig.preferredCurrency.label}",
+                                text = "Precios en USD • Grupos frecuentes",
                                 style = MaterialTheme.typography.labelLarge
                             )
                             Text(
-                                text = "Toca para ajustar CUP/MLC y tus grupos frecuentes",
+                                text = "Toca para ajustar tus grupos frecuentes",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = EmeraldMint
                             )
