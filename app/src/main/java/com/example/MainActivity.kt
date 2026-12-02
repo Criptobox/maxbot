@@ -221,6 +221,19 @@ private fun MaxBotAppShell(
         }
     }
 
+    // Al volver a la app, el catálogo se actualiza solo si la última
+    // sincronización tiene más de 15 minutos: precios y stock siempre
+    // al día con la tienda oficial, sin gastar datos a cada rato.
+    DisposableEffect(lifecycleOwner) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                viewModel.refreshCatalogIfStale()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     val navController = rememberNavController()
     val navBackStackEntry by navController.currentBackStackEntryAsState()
     val currentRoute = navBackStackEntry?.destination?.route ?: ROUTE_AGENT
