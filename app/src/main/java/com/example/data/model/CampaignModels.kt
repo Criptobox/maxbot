@@ -444,6 +444,160 @@ data class HavanaMarketAnalysis(
     val analyzedAtMillis: Long = System.currentTimeMillis()
 )
 
+// Necesidad habanera por categoría, en orden de urgencia real: primero
+// energía/apagones, luego conservar la comida, ventilación, conectividad,
+// cocina/ahorro y movilidad. Es el mismo criterio que la IA usa en su
+// prompt, pero en el teléfono y sobre TODOS los productos con stock
+// (la IA solo mira los primeros 28).
+private enum class HavanaNeedTier(
+    val priority: Int,
+    val angle: String,
+    val problemSolved: String,
+    val whyHavanaNeedsIt: String,
+    val targetNeighborhoods: String,
+    val suggestedTime: String,
+    val urgencyScore: Int
+) {
+    ENERGY(
+        priority = 1,
+        angle = "Respaldo eléctrico ante apagones",
+        problemSolved = "Los apagones dejan la casa sin luz, sin teléfonos cargados y con la comida del frío en riesgo.",
+        whyHavanaNeedsIt = "Con apagones de varias horas, tener respaldo eléctrico propio es la necesidad número uno en los hogares habaneros.",
+        targetNeighborhoods = "Vedado, Playa, Centro Habana y Plaza",
+        suggestedTime = "06:30 PM",
+        urgencyScore = 97
+    ),
+    REFRIGERATION(
+        priority = 2,
+        angle = "Conserva alimentos sin pérdidas",
+        problemSolved = "Sin frío estable, la comida se echa a perder y cada apagón es dinero perdido.",
+        whyHavanaNeedsIt = "Conservar los alimentos entre apagones es lo segundo que más preocupa en casa.",
+        targetNeighborhoods = "Toda La Habana",
+        suggestedTime = "06:30 PM",
+        urgencyScore = 93
+    ),
+    VENTILATION(
+        priority = 3,
+        angle = "Frescura y descanso sin calor",
+        problemSolved = "El calor no da tregua y dormir sin ventilación se hace imposible.",
+        whyHavanaNeedsIt = "Con el calor de La Habana, un ventilador es casi una compra obligada.",
+        targetNeighborhoods = "Toda La Habana",
+        suggestedTime = "07:30 PM",
+        urgencyScore = 90
+    ),
+    CONNECTIVITY(
+        priority = 4,
+        angle = "Conexión y comunicación continua",
+        problemSolved = "Sin teléfono o sin conexión, la familia queda incomunicada.",
+        whyHavanaNeedsIt = "El teléfono es hoy la herramienta de trabajo, estudio y comunicación de cada familia.",
+        targetNeighborhoods = "Toda La Habana",
+        suggestedTime = "07:30 PM",
+        urgencyScore = 86
+    ),
+    KITCHEN(
+        priority = 5,
+        angle = "Cocina rápida con menor consumo",
+        problemSolved = "Cocinar con lo que hay, rápido y gastando menos electricidad y gas.",
+        whyHavanaNeedsIt = "Ahorrar en la cocina es ahorrar todos los días.",
+        targetNeighborhoods = "Toda La Habana",
+        suggestedTime = "07:30 PM",
+        urgencyScore = 84
+    ),
+    MOBILITY(
+        priority = 6,
+        angle = "Movilidad propia por La Habana",
+        problemSolved = "El transporte público no alcanza y moverse cuesta tiempo y dinero.",
+        whyHavanaNeedsIt = "Tener con qué moverse es libertad para trabajar y resolver.",
+        targetNeighborhoods = "Toda La Habana",
+        suggestedTime = "07:30 PM",
+        urgencyScore = 82
+    ),
+    OTHER(
+        priority = 7,
+        angle = "Solución práctica para el hogar en Cuba",
+        problemSolved = "Pequeñas soluciones del hogar que hacen la vida más fácil.",
+        whyHavanaNeedsIt = "Siempre hay algo práctico que hace falta en casa.",
+        targetNeighborhoods = "Toda La Habana",
+        suggestedTime = "07:30 PM",
+        urgencyScore = 78
+    )
+}
+
+private fun havanaNeedTier(product: TiendaMaxProduct): HavanaNeedTier {
+    val text = "${product.categoria} ${product.subcategoria} ${product.nombre}".uppercase()
+    // "MOTO" se busca por palabra completa: "MOTOR" (aceites) no es movilidad.
+    val words = text.split(Regex("[^A-Z0-9]+")).toSet()
+    return when {
+        "INVERSOR" in text || "BATER" in text || "BLUETTI" in text || "SOLAR" in text ||
+            "PANEL" in text || "CONTROLADOR" in text || "CARGADOR" in text ||
+            "ENERGIA" in text || "PLANTA" in text -> HavanaNeedTier.ENERGY
+        "REFRIG" in text || "FREEZER" in text || "NEVERA" in text || "CONGELADOR" in text ->
+            HavanaNeedTier.REFRIGERATION
+        "VENTILADOR" in text || "AIRE" in text || "CLIMA" in text -> HavanaNeedTier.VENTILATION
+        "TELEFON" in text || "CELULAR" in text || "ROUTER" in text || "MODEM" in text ||
+            "ANTENA" in text || "NANO" in text -> HavanaNeedTier.CONNECTIVITY
+        "OLLA" in text || "COCINA" in text || "HORNILLA" in text || "FREIDORA" in text ||
+            "ARROCERA" in text -> HavanaNeedTier.KITCHEN
+        "MOTO" in words || "MOTOS" in words || "MOTOCICLETA" in words ||
+            "BICICLETA" in words || "SCOOTER" in words || "LLANTA" in words ||
+            "LLANTAS" in words || "CASCO" in words -> HavanaNeedTier.MOBILITY
+        else -> HavanaNeedTier.OTHER
+    }
+}
+
+// Espejo de CatalogScreen.solutionAngle(): el ángulo de solución por
+// categoría, sin IA, para que el texto local hable de lo mismo que la tarjeta.
+internal fun TiendaMaxProduct.localSolutionAngle(): String =
+    havanaNeedTier(this).angle
+
+/**
+ * Análisis del Radar armado en el teléfono, sin IA y sin Firebase: es el
+ * respaldo cuando la IA no está disponible (Firebase sin configurar),
+ * igual que buildLocalPostDraft lo es para "Vender" desde la v1.8.
+ * Usa SOLO productos con stock real de la lista recibida (nunca inventa
+ * IDs ni recomienda agotados; las tarjetas digitales tampoco cuentan)
+ * y devuelve exactamente 4 recomendaciones priorizadas por necesidad
+ * real en La Habana, con los recién publicados al final. Lanza
+ * IllegalStateException si no hay ningún producto con stock.
+ */
+internal fun buildLocalHavanaAnalysis(
+    products: List<TiendaMaxProduct>,
+    recentProductIds: Set<Long> = emptySet()
+): HavanaMarketAnalysis {
+    val inStock = products.filter { it.stock > 0 && !it.digital }
+    check(inStock.isNotEmpty()) { "Sin productos con stock para analizar." }
+    val ranked = inStock.sortedWith(
+        compareBy<TiendaMaxProduct> { havanaNeedTier(it).priority }
+            .thenBy { it.id in recentProductIds }
+            .thenByDescending { it.masVendido }
+            .thenByDescending { it.stock }
+            .thenBy { it.id }
+    )
+    val picked = ranked.take(4)
+    val usedTitles = mutableSetOf<String>()
+    val recommendations = picked.map { product ->
+        val tier = havanaNeedTier(product)
+        val angle = product.localSolutionAngle()
+        val title = if (usedTitles.add(angle)) angle else "$angle — ${product.nombre}"
+        HavanaRecommendation(
+            productId = product.id,
+            solutionTitle = title,
+            problemSolved = tier.problemSolved,
+            whyHavanaNeedsIt = tier.whyHavanaNeedsIt,
+            targetNeighborhoods = tier.targetNeighborhoods,
+            suggestedTime = tier.suggestedTime,
+            urgencyScore = tier.urgencyScore
+        )
+    }
+    val topTier = havanaNeedTier(picked.first())
+    return HavanaMarketAnalysis(
+        pulseHeadline = "${topTier.angle} lidera hoy en La Habana",
+        havanaInsight = "La necesidad más fuerte hoy en La Habana es ${topTier.angle.lowercase()} y estas soluciones tienen stock real en TiendaMax para publicarse ahora.",
+        topNeedLabel = topTier.angle,
+        recommendations = recommendations
+    )
+}
+
 data class AgentCallPayload(
     val callTitle: String,
     val solutionPitch: String,
