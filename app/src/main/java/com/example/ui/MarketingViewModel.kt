@@ -30,6 +30,8 @@ import com.example.data.model.PostStatus
 import com.example.data.model.ScheduledPost
 import com.example.data.model.TiendaMaxProduct
 import com.example.data.model.VisualStyle
+import com.example.data.model.buildLocalHavanaAnalysis
+import com.example.data.model.localSolutionAngle
 import com.example.data.remote.MarketingAiService
 import com.example.data.remote.TiendaMaxCatalogService
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -294,15 +296,34 @@ class MarketingViewModel(
                 subtext = analysis.pulseHeadline
             )
         }.onFailure { err ->
-            Log.e(TAG, "Havana market analysis failed", err)
-            _havanaAnalysisState.value = UiState.Error(
-                err.localizedMessage ?: "No se pudo analizar el mercado de La Habana."
-            )
-            _avatarState.value = AgentAvatarState(
-                mood = AgentMood.HAPPY,
-                headline = "${products.size} soluciones listas en TiendaMax",
-                subtext = "Toca cualquier solución para generar tu anuncio de Facebook."
-            )
+            // Sin IA (Firebase sin configurar) el Radar se arma en el teléfono,
+            // igual que "Vender" desde la v1.8: el análisis local usa el
+            // catálogo real con stock y nunca inventa productos. Si la IA
+            // funciona, se usa su resultado como hasta ahora.
+            Log.w(TAG, "IA no disponible para el Radar, usando análisis local", err)
+            _bannerMessage.value = "Sin conexión a la IA: análisis armado en el teléfono."
+            runCatching { buildLocalHavanaAnalysis(products, recentIds) }
+                .onSuccess { analysis ->
+                    _havanaAnalysisState.value = UiState.Success(analysis)
+                    _avatarState.value = AgentAvatarState(
+                        mood = AgentMood.HAPPY,
+                        headline = analysis.topNeedLabel,
+                        subtext = analysis.pulseHeadline
+                    )
+                }
+                .onFailure { localErr ->
+                    // Ni el fallback local pudo armarse (p. ej. catálogo sin
+                    // stock): mensaje amistoso, nunca el texto crudo del error.
+                    Log.e(TAG, "Local Havana analysis failed", localErr)
+                    _havanaAnalysisState.value = UiState.Error(
+                        "No se pudo armar el análisis. Revisa tu conexión y reintenta."
+                    )
+                    _avatarState.value = AgentAvatarState(
+                        mood = AgentMood.HAPPY,
+                        headline = "${products.size} soluciones listas en TiendaMax",
+                        subtext = "Toca cualquier solución para generar tu anuncio de Facebook."
+                    )
+                }
         }
     }
 
@@ -900,25 +921,6 @@ class MarketingViewModel(
             replyWarranty = "",
             bestTimeHint = "Hoy 7:30 PM La Habana"
         )
-    }
-
-    // Espejo de CatalogScreen.solutionAngle(): el ángulo de solución por
-    // categoría, sin IA, para que el texto local hable de lo mismo que la tarjeta.
-    private fun TiendaMaxProduct.localSolutionAngle(): String {
-        val text = "$categoria $subcategoria $nombre".uppercase()
-        return when {
-            "INVERSOR" in text || "BATER" in text || "SOLAR" in text || "ENERGIA" in text || "PLANTA" in text ->
-                "Respaldo eléctrico ante apagones"
-            "VENTILADOR" in text || "AIRE" in text || "CLIMA" in text ->
-                "Frescura y descanso sin calor"
-            "REFRIG" in text || "FREEZER" in text || "NEVERA" in text ->
-                "Conserva alimentos sin pérdidas"
-            "TELEFON" in text || "CELULAR" in text || "ROUTER" in text || "MODEM" in text ->
-                "Conexión y comunicación continua"
-            "OLLA" in text || "COCINA" in text || "HORNILLA" in text || "FREIDORA" in text ->
-                "Cocina rápida con menor consumo"
-            else -> "Solución práctica para el hogar en Cuba"
-        }
     }
 
     fun saveEditedPost(post: ScheduledPost, hook: String, body: String, cta: String, hashtags: List<String>) {

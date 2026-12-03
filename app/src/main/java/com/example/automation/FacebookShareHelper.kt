@@ -289,37 +289,21 @@ object FacebookShareHelper {
         }
         canvas.drawRect(0f, 520f, size.toFloat(), size.toFloat(), bottomScrim)
 
-        // Top-left delivery / combo badge
-        val badgeText = if (post.isCombo) "COMBO • LA HABANA" else "ENTREGA EN LA HABANA"
-        val badgeTextPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.parseColor("#0E131B")
-            textSize = 28f
-            typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
-        }
-        val badgeBounds = Rect()
-        badgeTextPaint.getTextBounds(badgeText, 0, badgeText.length, badgeBounds)
-        val badgeRect = RectF(44f, 44f, 44f + badgeBounds.width() + 56f, 106f)
-        val badgeBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = if (post.isCombo) Color.parseColor("#F59E0B") else Color.parseColor("#35D49B")
-        }
-        canvas.drawRoundRect(badgeRect, 30f, 30f, badgeBg)
-        canvas.drawText(badgeText, 72f, 86f, badgeTextPaint)
-
         // Top-right TiendaMax pill
         val brandText = "TiendaMax.org"
         val brandPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 28f
+            color = Color.parseColor("#0E131B")
+            textSize = 34f
             typeface = Typeface.create(Typeface.DEFAULT, Typeface.BOLD)
         }
         val brandBounds = Rect()
         brandPaint.getTextBounds(brandText, 0, brandText.length, brandBounds)
-        val brandRect = RectF(size - brandBounds.width() - 92f, 44f, size - 44f, 104f)
+        val brandRect = RectF(size - brandBounds.width() - 100f, 44f, size - 44f, 110f)
         val brandBg = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.argb(195, 20, 24, 33)
+            color = Color.parseColor("#F59E0B")
         }
         canvas.drawRoundRect(brandRect, 28f, 28f, brandBg)
-        canvas.drawText(brandText, brandRect.left + 24f, 84f, brandPaint)
+        canvas.drawText(brandText, brandRect.left + 28f, 90f, brandPaint)
 
         // Bottom-left Price pill
         val priceText = marketConfig.formatCompactOverlayPrice(post.productPrice)
