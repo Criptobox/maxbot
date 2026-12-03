@@ -3,6 +3,27 @@ package com.example.data.model
 import java.text.NumberFormat
 import java.util.Locale
 
+// Límites del export con formato Revolico (v1.9): el título de Revolico
+// es corto y la descripción no puede pasar de 1.000 caracteres.
+const val REVOLICO_TITLE_MAX_CHARS = 79
+const val REVOLICO_DESCRIPTION_MAX_CHARS = 999
+const val REVOLICO_WHATSAPP_LINE =
+    "Para pagar en MN escríbeme por WhatsApp: https://wa.me/5354320170"
+
+/**
+ * Recorta un texto sin cortar a mitad de palabra: corta en el último
+ * espacio antes del límite y añade "…" si recortó algo.
+ */
+internal fun truncateClean(text: String, maxLength: Int): String {
+    val clean = text.trim()
+    if (clean.length <= maxLength) return clean
+    if (maxLength <= 1) return clean.take(maxLength.coerceAtLeast(0))
+    val cut = clean.take(maxLength - 1)
+    val lastSpace = cut.lastIndexOf(' ')
+    val trimmed = if (lastSpace > 0) cut.substring(0, lastSpace) else cut
+    return "$trimmed…"
+}
+
 enum class AgentMood {
     HAPPY,
     PLAY,
@@ -39,7 +60,8 @@ enum class PostFormat(val label: String, val shortLabel: String) {
     MARKETPLACE("FB Marketplace", "Marketplace"),
     WHATSAPP_STATUS("Estado WhatsApp", "WhatsApp"),
     DIASPORA("Exterior / Regalos", "Exterior"),
-    REELS("Guion Reels 15s", "Reels 15s")
+    REELS("Guion Reels 15s", "Reels 15s"),
+    REVOLICO("Revolico", "Revolico")
 }
 
 enum class VisualStyle(val label: String) {
@@ -244,6 +266,46 @@ data class ScheduledPost(
         }
     }.trim()
 
+    // --- Export con formato Revolico (v1.9) ---
+    // Revolico pide título y descripción por separado. El título es el
+    // nombre del producto + el ángulo de solución, con menos de 80
+    // caracteres; la descripción abre con el problema/beneficio
+    // (solución-primero), las specs van después como apoyo, el precio
+    // SOLO en USD y la línea de WhatsApp para pagar en MN. Nunca se
+    // muestran comisiones. Se deriva de los campos que ya generan la IA
+    // y el generador local, así que funciona en los dos caminos sin
+    // tocar el esquema de Room ni el esquema de la IA.
+    fun revolicoTitle(): String {
+        val headline = solutionHeadline.trim()
+        val base = if (headline.isNotBlank()) {
+            "${productName.trim()} — $headline"
+        } else {
+            productName.trim()
+        }
+        return truncateClean(base, REVOLICO_TITLE_MAX_CHARS)
+    }
+
+    fun revolicoDescription(config: MarketConfig): String {
+        val priceTag = config.formatPriceLabel(productPrice)
+        val priceLine = "Precio: $priceTag"
+        val tail = "\n\n$priceLine\n\n$REVOLICO_WHATSAPP_LINE"
+        // Cuerpo solución-primero: gancho + texto, sin hashtags.
+        val main = buildString {
+            val hookText = hook.trim()
+            val bodyText = body.trim()
+            if (hookText.isNotBlank()) append(hookText)
+            if (bodyText.isNotBlank()) {
+                if (isNotEmpty()) append("\n\n")
+                append(bodyText)
+            }
+            if (isBlank()) append(solutionHeadline.ifBlank { productName }.trim())
+        }.trim()
+        // El truncado nunca se come la cola: el precio y el WhatsApp
+        // van fuera del presupuesto del cuerpo.
+        val mainBudget = REVOLICO_DESCRIPTION_MAX_CHARS - tail.length
+        return (truncateClean(main, mainBudget) + tail).trim()
+    }
+
     fun formattedCopyFor(format: PostFormat, config: MarketConfig): String {
         val priceTag = config.formatPriceLabel(productPrice)
         return when (format) {
@@ -317,6 +379,16 @@ data class ScheduledPost(
                     • [10-15s Cierre]: "Disponible hoy con entrega en La Habana por $priceTag. Escríbeme o entra al link de TiendaMax."
                     """.trimIndent()
                 }
+            }
+
+            PostFormat.REVOLICO -> {
+                // Título en la primera línea y descripción después: en
+                // Revolico se pegan en dos campos distintos.
+                buildString {
+                    appendLine(revolicoTitle())
+                    appendLine()
+                    append(revolicoDescription(config))
+                }.trim()
             }
         }
     }
