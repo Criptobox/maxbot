@@ -375,32 +375,44 @@ fun PostPreviewSheet(
                 }
             }
 
-            if (selectedFormat == PostFormat.FEED && marketConfig.favoriteGroups.isNotEmpty()) {
+            // Guía para publicar en grupos: el compositor de Facebook no se
+            // puede abrir directo en "Añadir grupos" (no hay intent público
+            // ni deep link), así que se recuerda el paso manual. Solo en los
+            // formatos de Facebook (FEED y Marketplace); nunca en Revolico
+            // ni WhatsApp. Es una línea informativa, no un diálogo.
+            if (selectedFormat == PostFormat.FEED || selectedFormat == PostFormat.MARKETPLACE) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Grupos recomendados para pegar",
+                        text = "En Facebook toca Añadir grupos y marca hasta 10 grupos.",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        color = ElectricAmber
                     )
-                    FlowRow(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                    ) {
-                        marketConfig.favoriteGroups.forEach { groupName ->
-                            Surface(
-                                onClick = {
-                                    FacebookShareHelper.copyPostText(context, groupName)
-                                    copiedTag = groupName
-                                },
-                                shape = RoundedCornerShape(50),
-                                color = ObsidianCardElevated,
-                                border = BorderStroke(1.dp, ObsidianOutline)
-                            ) {
-                                Text(
-                                    text = if (copiedTag == groupName) "✓ $groupName" else groupName,
-                                    style = MaterialTheme.typography.labelSmall,
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                                )
+                    if (marketConfig.favoriteGroups.isNotEmpty()) {
+                        Text(
+                            text = "Grupos recomendados para pegar",
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            marketConfig.favoriteGroups.forEach { groupName ->
+                                Surface(
+                                    onClick = {
+                                        FacebookShareHelper.copyPostText(context, groupName)
+                                        copiedTag = groupName
+                                    },
+                                    shape = RoundedCornerShape(50),
+                                    color = ObsidianCardElevated,
+                                    border = BorderStroke(1.dp, ObsidianOutline)
+                                ) {
+                                    Text(
+                                        text = if (copiedTag == groupName) "✓ $groupName" else groupName,
+                                        style = MaterialTheme.typography.labelSmall,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                                    )
+                                }
                             }
                         }
                     }
