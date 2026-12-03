@@ -230,7 +230,7 @@ fun PostPreviewSheet(
                 }
             }
 
-            // 5 formats: Grupos / Marketplace / WhatsApp / Exterior / Reels 15s
+            // 6 formatos: Grupos / Marketplace / WhatsApp / Exterior / Reels 15s / Revolico
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Canal y formato del texto",
@@ -360,6 +360,13 @@ fun PostPreviewSheet(
                             style = MaterialTheme.typography.labelLarge,
                             color = FacebookBlue
                         )
+                        if (selectedFormat == PostFormat.REVOLICO) {
+                            Text(
+                                text = "Título: ${livePost.revolicoTitle().length}/79 · Descripción: ${livePost.revolicoDescription(marketConfig).length}/999 — pega el título arriba y la descripción abajo en Revolico.",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
                         Text(
                             text = livePost.formattedCopyFor(selectedFormat, marketConfig),
                             style = MaterialTheme.typography.bodyMedium
@@ -558,6 +565,7 @@ fun PostPreviewSheet(
                             PostFormat.WHATSAPP_STATUS -> "Subir a Estado"
                             PostFormat.DIASPORA -> "Publicar Exterior"
                             PostFormat.REELS -> "Compartir Reel"
+                            PostFormat.REVOLICO -> "Copiar Revolico"
                         },
                         fontWeight = FontWeight.Bold
                     )

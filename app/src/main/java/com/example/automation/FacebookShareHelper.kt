@@ -75,6 +75,7 @@ object FacebookShareHelper {
     private fun findTargetPackage(context: Context, format: PostFormat): String? {
         val candidates = when (format) {
             PostFormat.WHATSAPP_STATUS -> listOf(WA_MAIN_PACKAGE, WA_BUSINESS_PACKAGE)
+            PostFormat.REVOLICO -> emptyList() // Revolico no se abre: solo se copia el texto.
             PostFormat.FEED, PostFormat.MARKETPLACE, PostFormat.DIASPORA, PostFormat.REELS ->
                 listOf(FB_MAIN_PACKAGE, FB_LITE_PACKAGE)
         }
@@ -90,6 +91,13 @@ object FacebookShareHelper {
     ): Result<Boolean> {
         val fullCopy = post.formattedCopyFor(format, marketConfig)
         copyPostText(context, fullCopy)
+
+        // Revolico: no hay app a la que compartir; el título y la
+        // descripción ya están en el portapapeles para pegarlos en
+        // revolico.com. No se genera imagen ni se abre el chooser.
+        if (format == PostFormat.REVOLICO) {
+            return Result.success(false)
+        }
 
         val imageUri = prepareShareableImageUri(
             context = context,
@@ -126,6 +134,7 @@ object FacebookShareHelper {
                         PostFormat.MARKETPLACE -> "Publicar en Facebook Marketplace"
                         PostFormat.DIASPORA -> "Publicar para cubanos en el exterior"
                         PostFormat.REELS -> "Compartir guion / Reel en Facebook"
+                        PostFormat.REVOLICO -> "Copiar texto para Revolico"
                         PostFormat.FEED -> "Publicar en Facebook o Grupos"
                     }
                     val chooser = Intent.createChooser(baseIntent, chooserTitle).apply {

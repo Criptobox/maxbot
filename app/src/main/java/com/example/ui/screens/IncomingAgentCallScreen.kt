@@ -478,6 +478,7 @@ fun IncomingAgentCallScreen(
                                     PostFormat.WHATSAPP_STATUS -> "Subir a Estado WhatsApp"
                                     PostFormat.DIASPORA -> "Publicar para Exterior"
                                     PostFormat.REELS -> "Compartir Guion Reels"
+                                    PostFormat.REVOLICO -> "Copiar para Revolico"
                                 },
                                 fontWeight = FontWeight.Bold
                             )
