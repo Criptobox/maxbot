@@ -811,7 +811,7 @@ class MarketingViewModel(
             _avatarState.value = AgentAvatarState(
                 mood = AgentMood.PLAY,
                 headline = "Creando paquete completo...",
-                subtext = "Grupos, Marketplace, WhatsApp, Exterior, Reels y collage multi-foto."
+                subtext = "Grupos, Marketplace, WhatsApp, Exterior, Reels, Revolico y collage multi-foto."
             )
 
             val recentPosts = campaignRepository.getRecentPosts(8)
@@ -950,7 +950,11 @@ class MarketingViewModel(
             _avatarState.value = AgentAvatarState(
                 mood = AgentMood.PLAY,
                 headline = "Preparando ${format.shortLabel}...",
-                subtext = "Generando imagen (${visualStyle.label}) y copiando texto listo."
+                subtext = if (format == PostFormat.REVOLICO) {
+                    "Copiando título y descripción listos para Revolico."
+                } else {
+                    "Generando imagen (${visualStyle.label}) y copiando texto listo."
+                }
             )
             val shareResult = FacebookShareHelper.launchFacebookShare(
                 context = context,
@@ -974,13 +978,19 @@ class MarketingViewModel(
                 _avatarState.value = AgentAvatarState(
                     mood = AgentMood.HAPPY,
                     headline = "¡Listo en ${format.shortLabel}!",
-                    subtext = if (openedDirectApp) {
+                    subtext = if (format == PostFormat.REVOLICO) {
+                        "Título y descripción copiados. Pégalos en revolico.com."
+                    } else if (openedDirectApp) {
                         "Solo pega el texto y publica. Anota a quienes te escriban."
                     } else {
                         "Texto copiado. Elige la app y publica."
                     }
                 )
-                _bannerMessage.value = "¡Texto para ${format.shortLabel} copiado! Pega y publica."
+                _bannerMessage.value = if (format == PostFormat.REVOLICO) {
+                    "¡Texto para Revolico copiado! Pega título y descripción en Revolico."
+                } else {
+                    "¡Texto para ${format.shortLabel} copiado! Pega y publica."
+                }
             }.onFailure { err ->
                 _bannerMessage.value = err.localizedMessage ?: "No se pudo abrir para publicar."
             }
