@@ -382,7 +382,7 @@ fun PostPreviewSheet(
             if (selectedFormat == PostFormat.FEED || selectedFormat == PostFormat.MARKETPLACE) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Se abre el compositor de Facebook con la foto y el texto: toca Añadir grupos, marca hasta 10 grupos y publica — el anuncio sale en todos a la vez.",
+                        text = "Se abre tu lista de grupos: toca para escribir, pega el texto y elige la foto de la galería. En el compositor, abre Configuración de la publicación → Compartir en grupos de Facebook y marca los grupos.",
                         style = MaterialTheme.typography.labelMedium,
                         color = ElectricAmber
                     )
