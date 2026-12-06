@@ -110,6 +110,11 @@ object FacebookShareHelper {
             marketConfig = marketConfig,
             visualStyle = visualStyle
         )
+        // Si el anuncio tiene fotos pero no se pudo preparar ninguna
+        // imagen, no abrir un compositor de solo texto: Facebook ignora
+        // EXTRA_TEXT y el compositor quedaría vacío, aunque el flujo
+        // devolvería éxito y el anuncio se marcaría como publicado.
+        if (post.allImageUrls.isNotEmpty() && imageUri == null) return Result.failure(Exception("No se pudo cargar la foto, revisa la conexión e inténtalo de nuevo."))
         // Como en TiendaMax, la foto queda también en la galería para elegirla en Facebook.
         if ((format == PostFormat.FEED || format == PostFormat.MARKETPLACE) && promoImageFile != null) {
             savePromoImageToGallery(context, promoImageFile, post.productId.toString())
@@ -181,6 +186,11 @@ object FacebookShareHelper {
     ): File? = withContext(Dispatchers.IO) {
         val urls = post.allImageUrls
         if (urls.isEmpty()) return@withContext null
+        // Reutilizar la vista previa ya generada por PostPreviewSheet:
+        // si el archivo de caché ya existe y no está vacío, usarlo
+        // directamente sin volver a descargar las fotos del producto.
+        val cachedFile = File(File(context.cacheDir, "share"), "tiendamax_" + visualStyle.name.lowercase() + "_" + post.productId + ".jpg")
+        if (cachedFile.exists() && cachedFile.length() > 0L) return@withContext cachedFile
         try {
             val loaded = when (visualStyle) {
                 VisualStyle.COLLAGE_CARD -> urls.take(4).mapNotNull { downloadBitmap(it) }
