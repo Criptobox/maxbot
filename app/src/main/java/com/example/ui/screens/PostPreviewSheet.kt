@@ -375,15 +375,14 @@ fun PostPreviewSheet(
                 }
             }
 
-            // Guía para publicar en grupos: el compositor de Facebook no se
-            // puede abrir directo en "Añadir grupos" (no hay intent público
-            // ni deep link), así que se recuerda el paso manual. Solo en los
-            // formatos de Facebook (FEED y Marketplace); nunca en Revolico
-            // ni WhatsApp. Es una línea informativa, no un diálogo.
+            // Guía para publicar en grupos: en FEED y Marketplace se abre la lista
+            // de grupos de Facebook y la foto queda guardada en la galería para
+            // elegirla; nunca en Revolico ni WhatsApp. Es una línea informativa,
+            // no un diálogo.
             if (selectedFormat == PostFormat.FEED || selectedFormat == PostFormat.MARKETPLACE) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "En Facebook toca Añadir grupos y marca hasta 10 grupos.",
+                        text = "Se abre tu lista de grupos: toca el grupo, pega el texto y elige la foto de la galería.",
                         style = MaterialTheme.typography.labelMedium,
                         color = ElectricAmber
                     )

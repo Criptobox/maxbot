@@ -1,6 +1,7 @@
 package com.example.automation
 
 import android.content.ClipData
+import android.content.ContentValues
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
@@ -16,6 +17,9 @@ import android.graphics.RectF
 import android.graphics.Shader
 import android.graphics.Typeface
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
 import android.text.Layout
 import android.text.StaticLayout
 import android.text.TextPaint
@@ -31,6 +35,7 @@ import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.io.File
+import java.io.FileInputStream
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
 
@@ -39,6 +44,7 @@ object FacebookShareHelper {
     private const val TAG = "FacebookShareHelper"
     private const val FB_MAIN_PACKAGE = "com.facebook.katana"
     private const val FB_LITE_PACKAGE = "com.facebook.lite"
+    private const val FB_GROUPS_FEED_URL = "https://www.facebook.com/groups/feed/"
     private const val WA_MAIN_PACKAGE = "com.whatsapp"
     private const val WA_BUSINESS_PACKAGE = "com.whatsapp.w4b"
 
@@ -99,16 +105,26 @@ object FacebookShareHelper {
             return Result.success(false)
         }
 
-        val imageUri = prepareShareableImageUri(
+        val (imageUri, promoImageFile) = prepareShareableImageUri(
             context = context,
             post = post,
             marketConfig = marketConfig,
             visualStyle = visualStyle
         )
+        // Como en TiendaMax, la foto queda también en la galería para elegirla en Facebook.
+        if ((format == PostFormat.FEED || format == PostFormat.MARKETPLACE) && promoImageFile != null) {
+            savePromoImageToGallery(context, promoImageFile, post.productId)
+        }
         val targetPackage = findTargetPackage(context, format)
 
         return withContext(Dispatchers.Main) {
             try {
+                if (format == PostFormat.FEED || format == PostFormat.MARKETPLACE) {
+                    if (openFacebookGroupsFeed(context, targetPackage)) {
+                        return@withContext Result.success(true)
+                    }
+                    Log.w(TAG, "No se pudo abrir la lista de grupos de Facebook; usando el flujo de compartir.")
+                }
                 val baseIntent = if (imageUri != null) {
                     Intent(Intent.ACTION_SEND).apply {
                         type = "image/jpeg"
@@ -201,18 +217,89 @@ object FacebookShareHelper {
         post: ScheduledPost,
         marketConfig: MarketConfig,
         visualStyle: VisualStyle
-    ): Uri? = withContext(Dispatchers.IO) {
+    ): Pair<Uri?, File?> = withContext(Dispatchers.IO) {
         val outFile = preparePromoPreviewFile(context, post, marketConfig, visualStyle)
-            ?: return@withContext null
+            ?: return@withContext null to null
         try {
             FileProvider.getUriForFile(
                 context,
                 "${context.packageName}.fileprovider",
                 outFile
-            )
+            ) to outFile
         } catch (e: Exception) {
             Log.w(TAG, "Could not prepare FileProvider URI: ${e.message}")
-            null
+            null to outFile
+        }
+    }
+
+        /**
+     * Abre la lista de grupos de Facebook (como en TiendaMax) para publicar ahí.
+     * Devuelve true si se abrió; false si no hay app de Facebook o si abrirla falló,
+     * para que el llamador use el flujo de compartir actual como fallback.
+     */
+    private fun openFacebookGroupsFeed(context: Context, targetPackage: String?): Boolean {
+        if (targetPackage != FB_MAIN_PACKAGE && targetPackage != FB_LITE_PACKAGE) return false
+        return try {
+            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(FB_GROUPS_FEED_URL)).apply {
+                setPackage(targetPackage)
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            context.startActivity(intent)
+            true
+        } catch (e: Exception) {
+            Log.w(TAG, "No se pudo abrir la lista de grupos de Facebook: " + e.message)
+            false
+        }
+    }
+
+        /**
+     * Guarda una copia de la imagen promocional en la galería pública
+     * (Pictures/TiendaMax, tiendamax_<productId>.jpg) para que aparezca en el
+     * selector de fotos de la app de Facebook. Si no se puede guardar, solo se
+     * registra un log y el flujo sigue con la imagen de caché.
+     */
+    @Suppress("DEPRECATION")
+    private suspend fun savePromoImageToGallery(
+        context: Context,
+        imageFile: File,
+        productId: String,
+    ) = withContext(Dispatchers.IO) {
+        try {
+            val fileName = "tiendamax_" + productId + ".jpg"
+            val values = ContentValues().apply {
+                put(MediaStore.Images.Media.DISPLAY_NAME, fileName)
+                put(MediaStore.Images.Media.MIME_TYPE, "image/jpeg")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    put(MediaStore.Images.Media.RELATIVE_PATH, Environment.DIRECTORY_PICTURES + "/TiendaMax")
+                } else {
+                    val galleryDir = File(
+                        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_PICTURES),
+                        "TiendaMax",
+                    ).apply { mkdirs() }
+                    put(MediaStore.Images.Media.DATA, File(galleryDir, fileName).absolutePath)
+                }
+            }
+            val galleryUri = context.contentResolver.insert(
+                MediaStore.Images.Media.EXTERNAL_CONTENT_URI,
+                values,
+            )
+            if (galleryUri == null) {
+                Log.w(TAG, "No se pudo guardar la imagen promocional en la galería.")
+            } else {
+                val outputStream = context.contentResolver.openOutputStream(galleryUri)
+                if (outputStream == null) {
+                    context.contentResolver.delete(galleryUri, null, null)
+                    Log.w(TAG, "No se pudo guardar la imagen promocional en la galería.")
+                } else {
+                    outputStream.use { output ->
+                        FileInputStream(imageFile).use { input -> input.copyTo(output) }
+                    }
+                }
+            }
+        } catch (e: CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            Log.w(TAG, "No se pudo guardar la imagen promocional en la galería: " + e.message)
         }
     }
 
