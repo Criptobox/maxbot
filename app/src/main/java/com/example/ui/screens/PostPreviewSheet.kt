@@ -383,8 +383,7 @@ fun PostPreviewSheet(
             if (selectedFormat == PostFormat.FEED || selectedFormat == PostFormat.MARKETPLACE) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = if (selectedFormat == PostFormat.MARKETPLACE) "Vender en hasta 20 grupos a la vez: entra a un grupo de compraventa y toca Vender algo. Elige la foto de la galería, pega la primera línea en Título, el precio en Precio y el resto en Descripción. Toca Siguiente, marca los grupos y publica. Solo salen los grupos que aceptan ventas." else "Se abre tu lista de grupos: entra al grupo, pega el texto y elige la foto de la galería. Es grupo por grupo.",
-                        
+                        text = if (selectedFormat == PostFormat.MARKETPLACE) "Vender en hasta 20 grupos a la vez: entra a un grupo de compraventa y toca Vender algo. Elige la foto de la galería, pega la primera línea en Título, el precio en Precio y el resto en Descripción. Toca Siguiente, marca los grupos y publica. Solo salen los grupos que aceptan ventas." else "Se abre tu lista de grupos: entra al grupo, pega el texto y elige la foto de la galería. Es grupo por grupo.",                        
                         style = MaterialTheme.typography.labelMedium,
                         color = ElectricAmber
                     )
