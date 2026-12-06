@@ -44,7 +44,6 @@ object FacebookShareHelper {
     private const val TAG = "FacebookShareHelper"
     private const val FB_MAIN_PACKAGE = "com.facebook.katana"
     private const val FB_LITE_PACKAGE = "com.facebook.lite"
-    private const val FB_GROUPS_FEED_URL = "https://www.facebook.com/groups/feed/"
     private const val WA_MAIN_PACKAGE = "com.whatsapp"
     private const val WA_BUSINESS_PACKAGE = "com.whatsapp.w4b"
 
@@ -119,12 +118,6 @@ object FacebookShareHelper {
 
         return withContext(Dispatchers.Main) {
             try {
-                if (format == PostFormat.FEED || format == PostFormat.MARKETPLACE) {
-                    if (openFacebookGroupsFeed(context, targetPackage)) {
-                        return@withContext Result.success(true)
-                    }
-                    Log.w(TAG, "No se pudo abrir la lista de grupos de Facebook; usando el flujo de compartir.")
-                }
                 val baseIntent = if (imageUri != null) {
                     Intent(Intent.ACTION_SEND).apply {
                         type = "image/jpeg"
@@ -229,34 +222,6 @@ object FacebookShareHelper {
         } catch (e: Exception) {
             Log.w(TAG, "Could not prepare FileProvider URI: ${e.message}")
             null to outFile
-        }
-    }
-
-        /**
-     * Abre la lista de grupos de Facebook (como en TiendaMax) para publicar ahí.
-     * Devuelve true si se abrió; false si no hay app de Facebook o si abrirla falló,
-     * para que el llamador use el flujo de compartir actual como fallback.
-     */
-    private fun openFacebookGroupsFeed(context: Context, targetPackage: String?): Boolean {
-        if (targetPackage != FB_MAIN_PACKAGE && targetPackage != FB_LITE_PACKAGE) return false 
-        /* Enlace profundo nativo fb://groups: solo lo maneja la app de Facebook, nunca el navegador. La URL https abría la vista web en vez de la pantalla nativa. */ 
-        try { 
-                val nativeIntent = Intent(Intent.ACTION_VIEW, Uri.parse("fb://groups")).apply { setPackage(targetPackage); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }; 
-                context.startActivity(nativeIntent); 
-                return true
-        } catch (e: Exception) { 
-                Log.w(TAG, "No se pudo abrir la lista de grupos de Facebook con fb://groups: " + e.message) 
-        }
-        return try {
-            val intent = Intent(Intent.ACTION_VIEW, Uri.parse(FB_GROUPS_FEED_URL)).apply {
-                setPackage(targetPackage)
-                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            }
-            context.startActivity(intent)
-            true
-        } catch (e: Exception) {
-            Log.w(TAG, "No se pudo abrir la lista de grupos de Facebook: " + e.message)
-            false
         }
     }
 
