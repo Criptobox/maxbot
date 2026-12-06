@@ -1,0 +1,39 @@
+name: Verificación de PR
+
+# Flujo temporal solo para verificar la compilación y las pruebas
+# unitarias en pull requests. No publica nada: no crea releases ni
+# APK firmados. Se puede eliminar cuando el repo tenga su propio CI de PR.
+on:
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  compile-and-test:
+    name: Compilar y probar
+    runs-on: ubuntu-latest
+    steps:
+      - name: Descargar código
+        uses: actions/checkout@v4
+      - name: Configurar Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Configurar Gradle 9.3.1
+        uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '9.3.1'
+      - name: Restaurar google-services.json desde secreto
+        run: |
+          if [ -n "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" ]; then
+            echo "${{ secrets.GOOGLE_SERVICES_JSON_BASE64 }}" | base64 -d > app/google-services.json
+          else
+            echo "Sin secreto GOOGLE_SERVICES_JSON_BASE64: se compila sin Firebase."
+          fi
+      - name: Compilar (debug)
+        run: gradle assembleDebug --no-daemon
+      - name: Pruebas unitarias
+        run: gradle testDebugUnitTest --no-daemon
