@@ -113,7 +113,7 @@ object FacebookShareHelper {
         )
         // Como en TiendaMax, la foto queda también en la galería para elegirla en Facebook.
         if ((format == PostFormat.FEED || format == PostFormat.MARKETPLACE) && promoImageFile != null) {
-            savePromoImageToGallery(context, promoImageFile, post.productId)
+            savePromoImageToGallery(context, promoImageFile, post.productId.toString())
         }
         val targetPackage = findTargetPackage(context, format)
 
