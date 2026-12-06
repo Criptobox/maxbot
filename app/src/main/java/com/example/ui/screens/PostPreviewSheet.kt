@@ -377,12 +377,14 @@ fun PostPreviewSheet(
 
             // Guía para publicar en grupos: en FEED y Marketplace se abre la lista
             // de grupos de Facebook y la foto queda guardada en la galería para
-            // elegirla; nunca en Revolico ni WhatsApp. Es una línea informativa,
-            // no un diálogo.
+            // elegirla; nunca en Revolico ni WhatsApp. En Marketplace la guía es el
+            // flujo «Vender algo» (hasta 20 grupos a la vez); en FEED es grupo por
+            // grupo. Es una línea informativa, no un diálogo.
             if (selectedFormat == PostFormat.FEED || selectedFormat == PostFormat.MARKETPLACE) {
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Se abre tu lista de grupos: toca para escribir, pega el texto y elige la foto de la galería. En el compositor, abre Configuración de la publicación → Compartir en grupos de Facebook y marca los grupos.",
+                        text = if (selectedFormat == PostFormat.MARKETPLACE) "Vender en hasta 20 grupos a la vez: entra a un grupo de compraventa y toca Vender algo. Elige la foto de la galería, pega la primera línea en Título, el precio en Precio y el resto en Descripción. Toca Siguiente, marca los grupos y publica. Solo salen los grupos que aceptan ventas." else "Se abre tu lista de grupos: entra al grupo, pega el texto y elige la foto de la galería. Es grupo por grupo.",
+                        
                         style = MaterialTheme.typography.labelMedium,
                         color = ElectricAmber
                     )
@@ -572,7 +574,7 @@ fun PostPreviewSheet(
                     Text(
                         text = when (selectedFormat) {
                             PostFormat.FEED -> "Publicar en FB"
-                            PostFormat.MARKETPLACE -> "Ir a Marketplace"
+                            PostFormat.MARKETPLACE -> "Vender en grupos"
                             PostFormat.WHATSAPP_STATUS -> "Subir a Estado"
                             PostFormat.DIASPORA -> "Publicar Exterior"
                             PostFormat.REELS -> "Compartir Reel"
