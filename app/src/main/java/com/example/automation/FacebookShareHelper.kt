@@ -238,7 +238,15 @@ object FacebookShareHelper {
      * para que el llamador use el flujo de compartir actual como fallback.
      */
     private fun openFacebookGroupsFeed(context: Context, targetPackage: String?): Boolean {
-        if (targetPackage != FB_MAIN_PACKAGE && targetPackage != FB_LITE_PACKAGE) return false
+        if (targetPackage != FB_MAIN_PACKAGE && targetPackage != FB_LITE_PACKAGE) return false 
+        /* Enlace profundo nativo fb://groups: solo lo maneja la app de Facebook, nunca el navegador. La URL https abría la vista web en vez de la pantalla nativa. */ 
+        try { 
+                val nativeIntent = Intent(Intent.ACTION_VIEW, Uri.parse("fb://groups")).apply { setPackage(targetPackage); addFlags(Intent.FLAG_ACTIVITY_NEW_TASK) }; 
+                context.startActivity(nativeIntent); 
+                return true
+        } catch (e: Exception) { 
+                Log.w(TAG, "No se pudo abrir la lista de grupos de Facebook con fb://groups: " + e.message) 
+        }
         return try {
             val intent = Intent(Intent.ACTION_VIEW, Uri.parse(FB_GROUPS_FEED_URL)).apply {
                 setPackage(targetPackage)
