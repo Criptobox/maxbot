@@ -43,6 +43,8 @@ object FacebookShareHelper {
 
     private const val TAG = "FacebookShareHelper"
     private const val FB_MAIN_PACKAGE = "com.facebook.katana"
+    private const val FB_GROUPS_FEED_URL = "https://www.facebook.com/groups/feed/"
+    private const val FB_GROUPS_DEEPLINK = "fb://groups"
     private const val FB_LITE_PACKAGE = "com.facebook.lite"
     private const val WA_MAIN_PACKAGE = "com.whatsapp"
     private const val WA_BUSINESS_PACKAGE = "com.whatsapp.w4b"
@@ -87,6 +89,28 @@ object FacebookShareHelper {
         return candidates.firstOrNull { isPackageInstalled(context, it) }
     }
 
+private fun openFacebookGroupsFeed(context: Context): Result<Boolean> {
+    try {
+        val deepLink = Intent(Intent.ACTION_VIEW, Uri.parse(FB_GROUPS_DEEPLINK)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        if (deepLink.resolveActivity(context.packageManager) != null) {
+            context.startActivity(deepLink)
+            return Result.success(true)
+        }
+    } catch (_: Exception) {
+    }
+    return try {
+        val web = Intent(Intent.ACTION_VIEW, Uri.parse(FB_GROUPS_FEED_URL)).apply {
+            addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        }
+        context.startActivity(web)
+        Result.success(true)
+    } catch (e: Exception) {
+        Result.failure(e)
+    }
+}
+
     suspend fun launchFacebookShare(
         context: Context,
         post: ScheduledPost,
@@ -123,6 +147,14 @@ object FacebookShareHelper {
 
         return withContext(Dispatchers.Main) {
             try {
+                // Como en TiendaMax: en FEED y Marketplace se abre la lista de
+                // grupos y NO el compositor del muro. El compositor que abre otra
+                // app no muestra la opción de compartir en varios grupos; el
+                // compositor nativo que se abre desde dentro de Facebook sí.
+                // La foto ya quedó en la galería y el texto copiado.
+                if (format == PostFormat.FEED || format == PostFormat.MARKETPLACE) {
+                    return@withContext openFacebookGroupsFeed(context)
+                }
                 val baseIntent = if (imageUri != null) {
                     Intent(Intent.ACTION_SEND).apply {
                         type = "image/jpeg"
